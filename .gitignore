@@ -7,5 +7,9 @@ __pycache__/
 # publica; o repositório guarda só a receita.
 saida/
 
-# `estudo/` NÃO entra aqui: é o artefato exportado pelo laboratório e precisa ser versionado —
+# O painel é medido pelo GitHub a cada publicação, só para os destaques do dia.
+estudo/painel/
+estudo/PROVENIENCIA_PAINEL.md
+
+# O resto de `estudo/` NÃO entra aqui: é o artefato exportado pelo laboratório e precisa ser versionado —
 # sem ele, `gerar_alertas.py` não roda no GitHub Actions. Ver "Proveniência do estudo" no README.

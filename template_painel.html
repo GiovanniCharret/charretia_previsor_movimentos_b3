@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CharretIA — painel de {{TICKER}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo_componentes.css">
+<!-- Só o que esta página usa; as cores vêm todas das variáveis de estilo.css. -->
+<style>
+[hidden]{display:none!important}
+.cart{background:var(--surface);border:1px solid var(--rule);border-radius:3px;padding:20px 22px;margin-top:14px;min-width:0}
+.cart h2{font-size:17px;margin:0 0 4px;letter-spacing:-.01em;text-wrap:balance}
+.cart .exp{font-family:var(--serif);font-size:14.5px;color:var(--ink-2);margin:0 0 14px;max-width:70ch}
+.par{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px}
+@media(min-width:820px){.par{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ctrl{position:sticky;top:0;z-index:5;background:var(--ground);border-bottom:1px solid var(--rule-forte);display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 0;margin-top:18px}
+.grupo{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.grupo>span{font-size:13px;color:var(--ink-2);margin-right:4px}
+.grupo button{font:600 13px var(--display);color:var(--ink-2);background:var(--surface);border:1px solid var(--rule-forte);border-radius:2px;padding:6px 10px;min-height:34px;cursor:pointer}
+.grupo button:hover{background:var(--surface-2);color:var(--ink)}
+.grupo button[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:var(--surface)}
+.grupo button:disabled{opacity:.4;cursor:default}
+.hoje{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin-top:8px}
+.hoje div{background:var(--surface-2);border:1px solid var(--rule);border-radius:2px;padding:7px 2px;text-align:center;font-family:var(--mono);font-size:13px}
+.hoje small{display:block;font-size:11.5px;color:var(--ink-3)}
+.hoje .ext{background:var(--acento);border-color:var(--acento);color:var(--surface);font-weight:700}
+.hoje .ext small{color:var(--surface)}
+.cart svg{display:block;width:100%;overflow:visible}
+.cart svg text{font-family:var(--mono);font-size:12.5px;fill:var(--ink-2)}
+.cart svg .fr{fill:var(--ink);font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink-2);margin:10px 0 0}
+.leg i{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:1px}
+.leg i.ponto{width:10px;border-radius:50%}
+.leg i.linha{height:0;border-top:2px dashed var(--ink-3);vertical-align:4px}
+.mat{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:3px;font-size:13px}
+.mat .cab{color:var(--ink-2);padding:6px;text-align:center}
+.mat .lado{color:var(--ink-2);padding:6px 8px 6px 0;align-self:center;max-width:9em}
+.cel{border-radius:2px;padding:14px 10px;text-align:center;border:1px solid var(--rule)}
+.cel b{display:block;font:700 24px var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.cel span{font-size:13px;color:var(--ink-2)}
+.cel.ok{background:var(--acento-fundo)}
+.cel.ruim{background:var(--surface-2)}
+.frase{font-family:var(--serif);font-size:14.5px;color:var(--ink-2);margin:14px 0 0}
+.frase b{color:var(--ink);font-weight:600}
+.met{min-width:0;width:100%;border-collapse:collapse;font-size:14px}
+.met th{font-size:13px;font-weight:600;color:var(--ink-2);text-align:right;padding:6px;border-bottom:1px solid var(--rule-forte)}
+.met td{padding:9px 6px;border-bottom:1px solid var(--rule);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;vertical-align:top;white-space:nowrap}
+.met th:first-child,.met td:first-child{text-align:left;font-family:var(--display);white-space:normal;padding-left:0}
+.met code{font-family:var(--mono);font-size:12.5px;color:var(--ink-3);display:block}
+.dica{position:fixed;pointer-events:none;background:var(--ink);color:var(--ground);font:13px/1.45 var(--display);padding:7px 10px;border-radius:2px;z-index:20;max-width:270px}
+@media(max-width:600px){.met{font-size:13px}.met td,.met th{padding:7px 4px}.cart{padding:16px 14px}.hoje{gap:2px}.hoje div{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="env">
+
+  <header>
+    <div>
+      <div class="marca">Charret<span>IA</span></div>
+      <div class="rotulo" style="margin-top:6px">modelo de aprendizado de máquina com médias móveis</div>
+    </div>
+    <div class="carimbo">pregão de <b>{{DATA_PREGAO}}</b><br>medido com preços até <span id="medido"></span></div>
+  </header>
+
+  {{ABAS}}
+
+  <section class="mestra">
+    <h1>{{TICKER}}: a regra da v3 lida como classificador</h1>
+    <p class="sub" style="max-width:68ch">A regra prevê "sobe" nos dias abaixo do corte e fica calada nos demais.
+    Cada combinação de média e horizonte é uma tabela de dados própria: são <span id="ntab"></span> neste
+    papel. Isto descreve a regra e <b>não é um teste</b>: de tantas leituras, algumas saem da faixa do acaso por sorte.</p>
+    <p style="font-size:14px;color:var(--ink-2);margin:20px 0 0" id="thoje"></p>
+    <div class="hoje" id="hoje"></div>
+  </section>
+
+  <div class="ctrl" role="group" aria-label="escolha da tabela de dados">
+    <div class="grupo" id="cj"><span>média</span></div>
+    <div class="grupo" id="ch"><span>horizonte</span></div>
+    <div class="grupo" id="cq"><span>corte</span></div>
+  </div>
+
+  <div class="cart"><h2>As nove médias contra o acaso</h2>
+    <p class="exp">Quantos pontos a frequência de alta nos dias apontados fica acima (ou abaixo) de um dia
+    qualquer. A barra cinza é onde caem 90% das <span id="nsim"></span> séries sem memória (o mesmo tamanho de
+    movimento do papel, com a direção sorteada). <b>Ponto dentro da barra não se distingue do acaso.</b>
+    Toque numa linha para abrir a média.</p>
+    <svg id="g1" role="img" aria-label="excesso de frequência por média contra a faixa do acaso"></svg>
+    <div class="leg"><span><i class="ponto" style="background:var(--acento)"></i>{{TICKER}}</span><span><i style="background:var(--rule-forte)"></i>acaso, de 5% a 95%</span><span><i class="linha"></i>igual a um dia qualquer</span></div>
+    <p class="frase" id="f1"></p></div>
+
+  <div class="par">
+    <div class="cart"><h2>Matriz de confusão</h2>
+      <p class="exp"><code>confusion_matrix(y_test, y_pred)</code>, em dias de teste.</p>
+      <div class="mat" id="mat"></div><p class="frase" id="f2"></p></div>
+    <div class="cart"><h2>As métricas, com a régua ao lado</h2>
+      <p class="exp">Nenhum número vale sozinho: a coluna "régua" é o que se consegue sem regra nenhuma.</p>
+      <table class="met"><thead><tr><th>métrica</th><th>regra</th><th>régua</th></tr></thead><tbody id="met"></tbody></table>
+      <p class="frase" id="f3"></p></div>
+  </div>
+
+  <div class="cart"><h2>Curva CAP</h2>
+    <p class="exp"><i>Cumulative accuracy profile</i>, perfil de acurácia acumulada. Põe os dias do mais
+    afastado para baixo ao mais afastado para cima e mostra que fração das altas já apareceu. Acima da
+    diagonal, o afastamento ajuda.</p>
+    <div class="grupo" id="cz" style="margin-bottom:10px"><span>ver</span></div>
+    <svg id="g2" role="img" aria-label="curva CAP da regra"></svg>
+    <div class="leg"><span><i style="background:var(--acento);height:3px;vertical-align:4px"></i>{{TICKER}}</span><span><i style="background:var(--rule-forte)"></i>acaso, de 5% a 95%</span><span><i class="linha"></i>sem informação</span><span><i class="ponto" style="background:var(--ink)"></i>cortes de 2,5% e 5%</span></div>
+    <p class="frase" id="f4"></p></div>
+
+  <div class="rodape leitura"><p><a href="extremos.html">← Faixa extrema</a> · <a href="metodo.html">Como esta versão funciona →</a></p></div>
+</div>
+<div class="dica" id="dica" hidden></div>
+<script type="application/json" id="dados">{{DADOS}}</script>
+<script>
+{
+// Os dados vêm do laboratório; a página só desenha. Nenhuma métrica é calculada aqui.
+const D=JSON.parse(document.getElementById('dados').textContent);
+const $=i=>document.getElementById(i), vir=s=>s.replace('.',','), pc=(v,c=1)=>vir((100*v).toFixed(c))+'%';
+const sg=(v,c=1)=>(v>=0?'+':'−')+vir(Math.abs(100*v).toFixed(c)), nm=(v,c=3)=>(v<0?'−':'')+vir(Math.abs(v).toFixed(c));
+const s0=v=>Math.abs(v)<1e-9?'0':sg(v,0), dt=s=>s.split('-').reverse().join('/'), mil=n=>n.toLocaleString('pt-BR');
+// A tabela e o corte em que a página abre: os que levaram o papel ao destaque.
+const E={w:D.abre.janela,h:D.abre.horizonte,q:D.abre.corte,z:0};
+const tab=(w=E.w,h=E.h)=>D.tabelas[h+'_'+w], med=(w=E.w,h=E.h,q=E.q)=>tab(w,h)&&tab(w,h).cortes[q];
+// Papel de história curta não tem todas as médias: só as medidas entram nos desenhos.
+const JL=()=>D.janelas.filter(w=>med(w));
+const qn=q=>vir((100*q).toFixed(1)).replace(',0','')+'%';
+const pos=(v,p)=>!p?'sem faixa':v>p[2]?'acima':v<p[0]?'abaixo':'dentro';
+$('medido').textContent=dt(D.fim); $('ntab').textContent=Object.keys(D.tabelas).length; $('nsim').textContent=mil(D.n_sim);
+{const x=D.janelas.filter(w=>D.hoje[w]);$('hoje').innerHTML=x.map(w=>`<div class="${D.hoje[w].extremo?'ext':''}"><small>${w}</small>${pc(D.hoje[w].percentil,0)}</div>`).join('');
+const n=x.filter(w=>D.hoje[w].extremo).length;$('thoje').textContent=`Percentil de hoje em cada média (0% é o dia mais afastado para baixo da história). ${n?n+(n>1?' médias estão':' média está')+' na faixa de 5%.':'Hoje nenhuma média está na faixa extrema.'}`;}
+const bot=(id,ops,k)=>ops.forEach(([v,t])=>{const b=document.createElement('button');b.textContent=t;b.dataset.v=v;b.onclick=()=>{E[k]=k==='q'?v:+v;tudo()};$(id).append(b)});
+bot('cj',D.janelas.map(w=>[w,w]),'w');bot('ch',D.horizontes.map(h=>[h,h+' pregões']),'h');bot('cq',D.percentis.map(q=>[String(q),qn(q)]),'q');bot('cz',[[0,'a curva inteira'],[1,'os 10% mais afastados']],'z');
+const dica=(el,f)=>{el.addEventListener('pointermove',e=>{const h=f(e);if(!h){$('dica').hidden=true;return}const d=$('dica');d.textContent=h;d.hidden=false;d.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-d.offsetWidth-8))+'px';d.style.top=Math.max(8,e.clientY-d.offsetHeight-12)+'px'});el.addEventListener('pointerleave',()=>$('dica').hidden=true)};
+const L=(x1,y1,x2,y2,c,w=1,d='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--${c})" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''}/>`;
+const T=(x,y,s,a='start',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${s}</text>`;
+const C=(x,y,r,f,s='surface')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--${f})" stroke="var(--${s})" stroke-width="2"/>`;
+// As nove médias: o ponto do papel sobre a faixa do acaso de cada uma.
+function g1(){const s=$('g1'),J=JL(),W=s.clientWidth,rh=34,H=rh*J.length+44,ml=64,mr=W<520?58:104;s.setAttribute('height',H);
+ const v=J.map(w=>med(w)),f=o=>o.acaso_excesso||[o.excesso,o.excesso,o.excesso],lo=Math.min(...v.map(o=>Math.min(f(o)[0],o.excesso))),hi=Math.max(...v.map(o=>Math.max(f(o)[2],o.excesso)));
+ const a=Math.min(-.05,Math.floor(lo*20)/20),b=Math.max(.05,Math.ceil(hi*20)/20),x=t=>ml+(t-a)/(b-a)*(W-ml-mr),st=(W<520?.2:.1)*(b-a>.8?2:1);let o='';
+ for(let t=Math.ceil(a/st-1e-9)*st;t<=b+1e-9;t+=st)o+=L(x(t),8,x(t),rh*J.length+8,'rule')+T(x(t),H-14,s0(t),'middle');
+ o+=L(x(0),4,x(0),rh*J.length+8,'ink-3',2,'5 4');
+ J.forEach((w,i)=>{const r=v[i],y=8+rh*i+rh/2,p=pos(r.excesso,r.acaso_excesso);
+ o+=`<g data-w="${w}" tabindex="0" role="button" aria-label="média de ${w}" style="cursor:pointer"><rect x="0" y="${y-rh/2}" width="${W}" height="${rh}" fill="${w===E.w?'var(--acento-fundo)':'transparent'}"/>`+(w===E.w?L(x(0),y-rh/2,x(0),y+rh/2,'ink-3',2,'5 4'):'')+T(6,y+4,w,'start',w===E.w?'fr':'')+`<rect x="${x(f(r)[0])}" y="${y-5}" width="${x(f(r)[2])-x(f(r)[0])}" height="10" rx="2" fill="var(--rule-forte)"/>`+C(x(r.excesso),y,6,'acento')+T(W-4,y+4,W<520?sg(r.excesso):sg(r.excesso)+' '+p,'end',p==='dentro'?'':'fr')+'</g>'});
+ s.innerHTML=o;s.querySelectorAll('g[data-w]').forEach(g=>{g.onclick=()=>{E.w=+g.dataset.w;tudo()};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();E.w=+g.dataset.w;tudo()}}});
+ const de=n=>J.filter((w,i)=>pos(v[i].excesso,v[i].acaso_excesso)===n),ac=de('acima'),ab=de('abaixo');
+ $('f1').innerHTML=`Em ${E.h} pregões e corte de ${qn(E.q)}, <b>${de('dentro').length} de ${J.length} ${J.length>1?'médias caem':'média cai'} dentro da faixa do acaso</b>${ac.length?'; acima dela: '+ac.join(', '):''}${ab.length?'; abaixo: '+ab.join(', '):''}. Com 5% de cada lado, uma leitura fora em dez sai por sorte, e médias vizinhas repetem os mesmos dias.`;}
+dica($('g1'),e=>{const g=e.target.closest('g[data-w]');if(!g)return;const r=med(+g.dataset.w),p=r.acaso_excesso;return `média ${g.dataset.w}: ${sg(r.excesso)} pontos; ${p?`acaso de ${sg(p[0])} a ${sg(p[2])}; `:''}${r.vp+r.fp} dias, ${r.episodios} episódios`});
+function mat(){const I=tab(),r=med(),n=I.dias,cel=(v,t,c)=>`<div class="cel ${c}"><b>${mil(v)}</b><span>${t}<br>${pc(v/n)} dos dias</span></div>`;
+ $('mat').innerHTML=`<div></div><div class="cab">regra calada</div><div class="cab">regra diz "sobe"</div><div class="lado">não subiu de fato</div>${cel(r.vn,'verdadeiro negativo','ok')}${cel(r.fp,'falso positivo','ruim')}<div class="lado">subiu de fato</div>${cel(r.fn,'falso negativo','ruim')}${cel(r.vp,'verdadeiro positivo','ok')}`;
+ $('f2').innerHTML=`Nos <b>${mil(r.vp+r.fp)} dias apontados</b>, subiu em ${mil(r.vp)} e não subiu em ${mil(r.fp)}. Os ${mil(r.fn)} falsos negativos são o preço de falar pouco. Os dias apontados formam só <b>${r.episodios} ${r.episodios>1?'episódios':'episódio'}</b>.`;}
+function met(){const I=tab(),r=med(),ap=(r.vp+r.fp)/I.dias,maior=Math.max(I.taxa_base,1-I.taxa_base),nome=I.taxa_base>=.5?'sempre sobe':'nunca sobe',li=(n,c,a,b)=>`<tr><td>${n}<code>${c}</code></td><td><b>${a}</b></td><td>${b}</td></tr>`,dif=maior-r.acuracia;
+ $('met').innerHTML=li('precisão','precision_score',pc(r.precisao),pc(I.taxa_base))+li('cobertura','recall_score',pc(r.cobertura),pc(ap))+li('acurácia','accuracy_score',pc(r.acuracia),pc(maior))+li('ganho','precisão ÷ taxa-base',vir((r.precisao/I.taxa_base).toFixed(2))+'×','1,00×')+li('razão da CAP','2 × roc_auc_score − 1',nm(I.razao_cap),'0,000');
+ $('f3').innerHTML=`Réguas, na ordem: um dia qualquer (a taxa-base); a fração de dias apontados; "${nome}"; sem ganho; sem informação. A acurácia fica <b>${vir((100*Math.abs(dif)).toFixed(1))} pontos ${dif>=0?'abaixo':'acima'}</b> de "${nome}", porque o silêncio conta como "não sobe".`;}
+// A curva CAP, com zoom na zona da v3 e os dois cortes marcados.
+function g2(){const s=$('g2'),I=tab(),A=I.acaso_cap,W=s.clientWidth,H=Math.min(400,Math.max(280,W*.5)),ml=46,mr=14,mt=12,mb=44,X=E.z?.1:1;s.setAttribute('height',H);
+ const k=D.grade.map((v,i)=>i).filter(i=>D.grade[i]<=X+1e-9),Y=E.z?Math.max(.1,Math.ceil(20*Math.max(...k.map(i=>Math.max(I.cap[i],A?A[1][i]:0))))/20):1;
+ const x=v=>ml+v/X*(W-ml-mr),y=v=>H-mb-v/Y*(H-mt-mb),ln=a=>k.map((i,j)=>(j?'L':'M')+x(D.grade[i]).toFixed(1)+' '+y(a[i]).toFixed(1)).join('');let o='';
+ const ny=E.z?Math.round(Y/.05):5;for(let i=0;i<=ny;i++){const v=Y*i/ny;o+=L(ml,y(v),W-mr,y(v),'rule')+T(ml-7,y(v)+4,pc(v,0),'end')}
+ for(let i=0;i<=5;i++){const v=X*i/5;o+=T(x(v),H-mb+20,pc(v,0),i===5?'end':'middle')}
+ o+=T(ml,H-4,'dias, do mais afastado para baixo em diante')+(A?`<path d="${ln(A[1])}${k.slice().reverse().map(i=>'L'+x(D.grade[i]).toFixed(1)+' '+y(A[0][i]).toFixed(1)).join('')}Z" fill="var(--rule-forte)" opacity=".75"/>`:'');
+ o+=L(x(0),y(0),x(X),y(X),'ink-3',2,'5 4')+`<path d="${ln(I.cap)}" fill="none" stroke="var(--acento)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ Object.entries(I.cortes).forEach(([q,r])=>{const fx=(r.vp+r.fp)/I.dias;if(fx<=X)o+=C(x(fx),y(r.cobertura),q===E.q?6:4.5,'ink')});
+ o+=`<line id="cruz" y1="${mt}" y2="${H-mb}" stroke="var(--ink-3)" visibility="hidden"/>`;s.innerHTML=o;s._={x,X,ml,mr,W,k};
+ const r=med(),p=I.acaso_razao,ps=pos(I.razao_cap,p);$('f4').innerHTML=`Os ${pc((r.vp+r.fp)/I.dias)} de dias apontados no corte de ${qn(E.q)} reuniram <b>${pc(r.cobertura)} das altas</b>. A razão da CAP na curva inteira é ${nm(I.razao_cap)}${p?` (acaso: de ${nm(p[0])} a ${nm(p[2])})`:''}: <b>${ps==='dentro'?'na curva inteira, o afastamento não ordena as altas melhor que o acaso':ps==='sem faixa'?'sem faixa do acaso para comparar':ps+' da faixa do acaso'}</b>. Os cortes vêm do treino de cada época, por isso apontam mais ou menos dias que 2,5% e 5% do teste.`;}
+dica($('g2'),e=>{const o=$('g2')._,I=tab();if(!o)return;const u=(e.clientX-$('g2').getBoundingClientRect().left-o.ml)/(o.W-o.ml-o.mr)*o.X,c=$('cruz');if(u<0||u>o.X){c.setAttribute('visibility','hidden');return}const i=o.k.reduce((m,j)=>Math.abs(D.grade[j]-u)<Math.abs(D.grade[m]-u)?j:m,o.k[0]);c.setAttribute('x1',o.x(D.grade[i]));c.setAttribute('x2',o.x(D.grade[i]));c.setAttribute('visibility','visible');return `${pc(D.grade[i])} dos dias: ${pc(I.cap[i])} das altas`+(I.acaso_cap?`; acaso de ${pc(I.acaso_cap[0][i])} a ${pc(I.acaso_cap[1][i])}`:'')});
+$('g2').addEventListener('pointerleave',()=>$('cruz')&&$('cruz').setAttribute('visibility','hidden'));
+function tudo(){
+ // Trocar horizonte ou corte pode levar a uma média sem medida: cai na primeira que existe.
+ if(!med()){if(!JL().length){const k=Object.keys(D.tabelas).find(k=>D.tabelas[k].cortes[E.q])||Object.keys(D.tabelas)[0];[E.h,E.w]=k.split('_').map(Number);if(!med())E.q=Object.keys(D.tabelas[k].cortes)[0]}else E.w=JL()[0]}
+ [['cj','w'],['ch','h'],['cq','q'],['cz','z']].forEach(([i,k])=>document.querySelectorAll('#'+i+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(E[k]))));
+ document.querySelectorAll('#cj button').forEach(b=>b.disabled=!med(+b.dataset.v));
+ g1();mat();met();g2();}
+tudo();let lg=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lg){lg=innerWidth;tudo()}});
+}
+</script>
+</body>
+</html>

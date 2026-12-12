@@ -18,7 +18,7 @@
       <div class="marca">Charret<span>IA</span></div>
       <div class="rotulo" style="margin-top:6px">modelo de aprendizado de máquina com médias móveis</div>
     </div>
-    <div class="carimbo">pregão de <b>{{DATA_PREGAO}}</b><br>{{N_PAPEIS}} papéis verificados</div>
+    <div class="carimbo">pregão de <b>{{DATA_PREGAO}}</b><br>régua medida em <b>{{DATA_REGUA}}</b><br>{{N_PAPEIS}} papéis verificados</div>
   </header>
 
   {{ABAS}}
@@ -102,6 +102,12 @@
           <dt>taxa-base</dt>
           <dd>A frequência de retorno seguinte positivo num dia <em>qualquer</em> daquele papel. É a
           régua contra a qual o indício foi medido, no mesmo horizonte da linha.</dd>
+        </div>
+        <div class="verbete">
+          <dt>painel</dt>
+          <dd>Uma página do papel que lê a regra como classificador: matriz de confusão, precisão,
+          cobertura, acurácia e curva CAP, cada uma ao lado do que o acaso daria. Descreve a regra;
+          não é um teste dela.</dd>
         </div>
         <div class="verbete">
           <dt>dados</dt>

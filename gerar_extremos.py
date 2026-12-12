@@ -30,6 +30,7 @@ em `estudo/amplitude_limiares.csv` e `estudo/amplitude_excessos.csv`. A única c
 contagem de hoje, que usa os escores que a tela já calculava.
 """
 
+import re                                                   # data na proveniência da régua
 import sys                                                  # papel único pela linha de comando
 from pathlib import Path                                    # caminhos
 
@@ -45,6 +46,7 @@ from nucleo.faixas import add_dist_zscore                   # distância ÷ desv
 from math import ceil                                       # arredondamento do período
 from publicacao import barra_de_abas, copia_estatica, grava_estado   # o que as páginas dividem
 from planilha_estudo import grava_estudo_do_papel, link_planilha     # a planilha de estudo
+from painel import DIR_PAINEL, grava_painel, link_painel             # a página de painel do papel
 
 # Colunas da tabela do dia, fixadas para a página saber desenhar o caso vazio.
 COLUNAS = ["ticker", "faixa", "janelas", "janelas_2_5", "janelas_5", "janelas_medidas",
@@ -64,6 +66,7 @@ COLUNAS_QUEDA = ["queda", "janelas_largas", "freq_ajustada"]
 FORA_DA_AMPLITUDE = {"BOVA11", "SMAL11", "IBOV11"}
 
 # Os dois arquivos da amplitude, exportados do laboratório (ver estudo/PROVENIENCIA_AMPLITUDE.md).
+ARQUIVO_PROVENIENCIA = "estudo/PROVENIENCIA_FAIXA_EXTREMA.md"
 ARQUIVO_LIMIARES = "estudo/amplitude_limiares.csv"
 ARQUIVO_EXCESSOS = "estudo/amplitude_excessos.csv"
 
@@ -461,11 +464,14 @@ def _pontos(x):
     return f"{100 * x:+.1f}".replace(".", ",").replace("-", "−")
 
 
-def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False):
-    """Uma linha da tabela; `prefixo` é o da planilha, para a v4 reaproveitar (helper)."""
+def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False, paineis=None):
+    """Uma linha da tabela; `prefixo` é o da planilha e `paineis` ausente é a v4, sem a coluna (helper)."""
     # O link da planilha de estudo só aparece quando o arquivo foi de fato gravado.
     dados = (link_planilha(f"{prefixo}_{r['ticker']}.xlsx", r["ticker"])
              if r["ticker"] in planilhas else "<span class='posicao'>—</span>")
+    # A coluna do painel só existe quando a página a pede; sem página gravada, um traço no lugar do link.
+    painel = "" if paineis is None else ("<td class='esq'>" + (
+        link_painel(r["ticker"]) if r["ticker"] in paineis else "<span class='posicao'>—</span>") + "</td>")
     # As janelas em que o papel está no extremo da faixa DESTA tabela, como na tela de gatilhos.
     janelas = r["janelas"] or "—"
     # O período medido e quantas épocas o sustentam — abaixo de três, é divisão única.
@@ -486,16 +492,19 @@ def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False):
             f"{ajuste}"
             f"<td>{_pct(r['taxa_base'])}</td>"
             f"<td class='esq'>{periodo}</td>"
+            f"{painel}"
             f"<td class='esq'>{dados}</td>"
             f"</tr>")
 
 
-def _secao_html(titulo, nota, d, planilhas=(), prefixo="extremos", ajustada=False, classe=""):
+def _secao_html(titulo, nota, d, planilhas=(), prefixo="extremos", ajustada=False, classe="",
+                paineis=None):
     """
     Uma seção da página, com a tabela ou o aviso de que está vazia; a v4 também a usa (helper).
 
     `ajustada` acrescenta a coluna "frequência ajustada*" da v3.1; `classe` vai na moldura da tabela
-    (a de queda isolada sai com o texto mais apagado).
+    (a de queda isolada sai com o texto mais apagado); `paineis` são os papéis com página de painel
+    gravada, e ausente quer dizer tabela sem a coluna (a v4).
     """
     cabeca = f"<div class='secao'><h2>{titulo}</h2><span class='nota'>{nota}</span></div>"
     moldura = f"<div class='quadro {classe}'>" if classe else "<div class='quadro'>"
@@ -503,7 +512,7 @@ def _secao_html(titulo, nota, d, planilhas=(), prefixo="extremos", ajustada=Fals
     if d.empty:
         return cabeca + (moldura + "<table><tbody><tr><td class='esq'>"
                          "<span class='posicao'>nenhum destaque hoje</span></td></tr></tbody></table></div>")
-    linhas = "".join(_linha_html(r, planilhas, prefixo, ajustada) for _, r in d.iterrows())
+    linhas = "".join(_linha_html(r, planilhas, prefixo, ajustada, paineis) for _, r in d.iterrows())
     return (cabeca + moldura + "<table><thead><tr>"
             "<th class='esq'>papel</th>"
             "<th class='esq'>janela <span class='sub2'>(faixa de janelas)</span></th>"
@@ -512,6 +521,7 @@ def _secao_html(titulo, nota, d, planilhas=(), prefixo="extremos", ajustada=Fals
             + ("<th>frequência ajustada*</th>" if ajustada else "") +
             "<th>taxa-base</th>"
             "<th class='esq'>período medido <span class='sub2'>(épocas)</span></th>"
+            + ("<th class='esq'>painel</th>" if paineis is not None else "") +
             "<th class='esq'>dados</th>"
             f"</tr></thead><tbody>{linhas}</tbody></table></div>")
 
@@ -552,8 +562,27 @@ def _painel_html(n_larga25, n_isolada25, n_larga5, n_isolada5_ocultas, excessos)
     return f"<div class='painel'>{cartoes}</div><p class='rodape-painel'>{rodape}</p>"
 
 
+def le_data_da_regua(caminho):
+    """
+    Quando os cortes e as frequências foram medidos, segundo a proveniência do laboratório.
+
+    Por que existe: os preços são de hoje, mas a régua pode ser mais velha, quando a medida do dia
+    falha. Ela ficou de 19/10 a 30/11/2026 sem atualizar, e nada na tela mostrava isso.
+
+    Entrada: caminho (a proveniência da faixa extrema).
+    Fase 1: procurar a data da exportação; sem ela, dizer que não se sabe.
+    Saída: string dd/mm/aaaa, ou "data desconhecida".
+    """
+    # Fase 1: ausência não impede a publicação.
+    try:
+        achado = re.search(r"exportado em \| (\d{2}/\d{2}/\d{4})", caminho.read_text(encoding="utf-8"))
+    except OSError:
+        achado = None
+    return achado.group(1) if achado else "data desconhecida"
+
+
 def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilhas=(),
-                 excessos=None):
+                 excessos=None, paineis=(), data_regua="data desconhecida"):
     """
     Preenche o template: a barra de abas, o resumo do dia, o painel e as três seções.
 
@@ -561,7 +590,8 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
 
     Entrada: template (string com os marcadores), tabela (saída de `acrescenta_queda`), data_pregao,
     n_papeis (quantos foram verificados), n_alerta (contador de destaques da aba; None se não medido),
-    planilhas (papéis com planilha gravada), excessos (saída de `le_excessos`).
+    planilhas (papéis com planilha gravada), excessos (saída de `le_excessos`), paineis (papéis com
+    página de painel gravada), data_regua (saída de `le_data_da_regua`).
     Fase 1: separar os destaques (frequência acima da taxa-base, fora as isoladas no corte de 5%)
             e montar o resumo do dia.
     Fase 2: o painel e as três seções — larga em 2,5%, isolada em 2,5%, larga em 5% —, com a nota
@@ -601,13 +631,13 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
     larga = "<span class='chip c-forte'>larga</span>"
     isolada = "<span class='chip c-fraca'>isolada</span>"
     corpo = (_secao_html(f"{larga} Abaixo do percentil de 2,5%", "muitos outros papéis caíram junto",
-                         d_l25, planilhas, ajustada=True)
+                         d_l25, planilhas, ajustada=True, paineis=paineis)
              + _secao_html(f"{isolada} Abaixo do percentil de 2,5%",
                            "o papel caiu quase sozinho; no histórico, ficou perto da taxa-base",
-                           d_i25, planilhas, ajustada=True, classe="isolada")
+                           d_i25, planilhas, ajustada=True, classe="isolada", paineis=paineis)
              + _secao_html(f"{larga} Abaixo do percentil de 5%",
                            "não chegam ao corte de 2,5%, mas passam do de 5%, com muitos papéis "
-                           "caindo junto", d_l5, planilhas, ajustada=True))
+                           "caindo junto", d_l5, planilhas, ajustada=True, paineis=paineis))
     # A nota do asterisco, com os deslocamentos lidos do laboratório.
     d = lambda q, queda: _pontos(excessos[(q, queda)]["deslocamento"])   # noqa: E731
     corpo += (f"<p class='asterisco'>* <b>Frequência ajustada</b>: a frequência da coluna ao lado "
@@ -620,7 +650,7 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
     # Fase 3: os marcadores. A barra vem de `publicacao` para ser igual em todas as páginas.
     for marca, valor in (("ABAS", barra_de_abas("extremos", n_alerta)), ("TITULO", titulo),
                          ("SELO", selo), ("NOTA", nota), ("PAINEL", painel), ("CORPO", corpo),
-                         ("DATA_PREGAO", data_pregao),
+                         ("DATA_PREGAO", data_pregao), ("DATA_REGUA", data_regua),
                          ("N_PAPEIS", str(n_papeis))):
         template = template.replace("{{" + marca + "}}", valor)
     return template
@@ -703,21 +733,31 @@ def main() -> None:
     saida.mkdir(parents=True, exist_ok=True)
     # Uma planilha de estudo por DESTAQUE: uma aba para cada média em que o papel está no extremo
     # hoje, no percentil da faixa dele e no horizonte da linha.
-    planilhas = set()
+    planilhas, paineis = set(), set()
+    # As páginas de ontem saem: papel que deixou de ser destaque não pode ficar com página velha.
+    for antiga in saida.glob("painel_*.html"):
+        antiga.unlink()
     for _, r in tabela[visiveis].iterrows() if len(tabela) else []:
         t = r["ticker"]
         no_extremo = janelas_no_extremo(escores_do_dia[t], cortes[cortes["ticker"] == t], r["faixa"])
         if grava_estudo_do_papel(saida / "dados", f"extremos_{t}.xlsx", t, no_extremo,
                                  r["horizonte"], float(r["faixa"])):
             planilhas.add(t)
+        # A página de painel abre na primeira média em que o papel está no extremo hoje.
+        if grava_painel(raiz, raiz / DIR_PAINEL, saida, t, escores_do_dia[t], cortes[cortes["ticker"] == t],
+                        data_pregao, destaques, no_extremo[0] if no_extremo else None,
+                        int(r["horizonte"]), float(r["faixa"])):
+            paineis.add(t)
     html = monta_pagina((raiz / "template_extremos.html").read_text(encoding="utf-8"), tabela,
                         data_pregao, len(papeis), destaques,
-                        planilhas, excessos)
+                        planilhas, excessos, paineis, le_data_da_regua(raiz / ARQUIVO_PROVENIENCIA))
     (saida / "extremos.html").write_text(html, encoding="utf-8", newline="\n")
     copia_estatica(raiz, saida)
     tabela.to_csv(saida / "faixa_extrema_do_dia.csv", index=False, lineterminator="\n")
-    # O estado do dia: é dele que a triagem e o método tiram o contador da aba "Faixa extrema".
-    grava_estado(saida, destaques, len(tabela), data_pregao)
+    # O estado do dia: é dele que a triagem e o método tiram o contador da aba "Faixa extrema", e o
+    # laboratório, os papéis cujo painel precisa medir.
+    grava_estado(saida, destaques, len(tabela), data_pregao,
+                 tabela.loc[visiveis, "ticker"].tolist() if len(tabela) else [])
     print(f"Página gravada em {saida / 'extremos.html'}")
 
 

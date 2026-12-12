@@ -56,6 +56,15 @@ class TestEstadoEntrePaginas:
             assert e["gatilhos"] == 13
             assert e["data_pregao"] == "2026-09-04"
 
+    def test_leva_a_lista_de_destaques_que_o_laboratorio_mede(self):
+        # O painel é medido só para os destaques do dia, e o laboratório os lê daqui.
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            saida = Path(d)
+            grava_estado(saida, 2, 8, "2026-11-30", ["VULC3", "POMO4"])
+            assert le_estado(saida)["destaques"] == ["VULC3", "POMO4"]
+
     def test_ausencia_do_arquivo_nao_e_erro(self):
         # A ordem de execução põe a faixa extrema primeiro, mas nada garante isso quando alguém roda um
         # gerador sozinho para conferir. A triagem precisa sair mesmo assim.

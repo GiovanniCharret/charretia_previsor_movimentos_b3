@@ -200,6 +200,15 @@ VERSOES = [
                            "quantidade de cada uma e a coluna <b>frequência ajustada</b>, que soma "
                            "à frequência do papel o deslocamento do grupo (+5,5, −5,1 e +5,4 "
                            "pontos). A pergunta da v3 não mudou; ganhou o contexto do dia."),
+            ("30/11/2026", "A tabela ganhou a coluna <b>painel</b>, antes de \"dados\": uma página por "
+                           "destaque que lê a regra como classificador, com quatro painéis (as nove "
+                           "médias contra o acaso, a matriz de confusão, as métricas com a régua ao "
+                           "lado e a curva CAP). É descrição: nada mudou na regra, e as medidas vêm "
+                           "prontas do laboratório."),
+            ("30/11/2026", "Os cortes e as frequências, que estavam parados em 19/10/2026, passaram a ser "
+                           "medidos <b>a cada publicação</b>, com a história completa de cada papel. A "
+                           "página mostra a data da medida. A regra é a mesma, mas os destaques de antes "
+                           "e de depois desta data não vieram da mesma régua."),
         ],
         "receita": None,
     },
@@ -368,6 +377,14 @@ VERSOES = [
                            "9 do Ibovespa (−20,8 pontos, valor-p corrigido 0,020); a pedido do "
                            "usuário, ele passou a ser pintado na régua como alerta de <b>ganhar "
                            "menos</b>, que não é sinal de venda."),
+            ("12/12/2026", "Corrigido o texto do alerta do decil 9. A página dizia que ganhar menos "
+                           "\"não é o mesmo que cair\", mas subir com menos frequência é cair com mais "
+                           "frequência. Medido no laboratório com cinco épocas, o Ibovespa no decil 9 "
+                           "<b>caiu</b> nos 45 pregões seguintes em 66%, 100%, 80%, 77% e 51% das vezes, "
+                           "contra 31% a 58% num dia qualquer. De 2022 em diante a diferença quase sumiu "
+                           "(51% contra 44%) e o resultado vem dos mesmos dados de 25/11, não de uma "
+                           "réplica: continua sendo alerta, não sinal de venda. Nem a régua nem o "
+                           "algoritmo mudaram."),
         ],
         # A receita de retorno só existe para versões que não estão em produção — para a vigente,
         # "como voltar" não faz sentido.

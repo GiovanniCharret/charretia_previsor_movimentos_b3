@@ -35,11 +35,18 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     # Os downloads são os 100 papéis da faixa extrema, os 18 da v4 e o BOVA11 da triagem, mais a
-    # história completa dos destaques para as planilhas: alguns minutos no total. A folga cobre lentidão da fonte sem travar a fila.
-    timeout-minutes: 30
+    # história completa dos destaques para as planilhas, mais a medida da régua da v3 (100 papéis) e o
+    # painel dos destaques (perto de um minuto por papel). Cada medida tem o próprio limite abaixo.
+    timeout-minutes: 60
+    env:
+      # O commit do laboratório (repositório robusta_backtest) que mede a régua e o painel. Fixado de
+      # propósito: mudar a medida do site é decisão, e não efeito de um envio lá.
+      LAB_COMMIT: 22c6b52a1064aa54a89b5d63a0ac15a1d53c428f
+      # As datas do carimbo são as de Brasília; o agendamento roda depois da meia-noite em UTC.
+      TZ: America/Sao_Paulo
     environment:
       name: github-pages
-      url: ${{ steps.publicacao.outputs.page_url }}
+      url: ${{ steps.segunda.outputs.page_url || steps.primeira.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,10 +63,70 @@ jobs:
       - name: Rodar os testes
         run: pip install pytest && python -m pytest -q
 
+      # A MEDIDA DO DIA, com o código do laboratório. Nenhum passo dela derruba a publicação: se a
+      # régua nova falhar ou vier com buracos, a tela sai com a que está no repositório, e a página
+      # mostra a data dela.
+      - name: Baixar o laboratório
+        id: lab
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: GiovanniCharret/robusta_backtest
+          ref: ${{ env.LAB_COMMIT }}
+          path: laboratorio
+          persist-credentials: false
+
+      # O laboratório grava em `../charretia_previsor_movimentos_b3/estudo`: por isso vai para o lado
+      # da pasta de trabalho. Ambiente próprio, para as bibliotecas dele não se misturarem às da tela.
+      - name: Preparar o laboratório
+        id: preparo
+        if: steps.lab.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          mv laboratorio ../laboratorio
+          python -m venv ../ambiente_lab
+          ../ambiente_lab/bin/pip install -q -r ../laboratorio/requirements.txt
+
+      - name: Medir a régua da v3
+        id: regua
+        if: steps.preparo.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          cp -r estudo ../estudo_anterior
+          cd ../laboratorio
+          PYTHONPATH=src ../ambiente_lab/bin/python -m robusta_ml.faixa_extrema
+          cd "$GITHUB_WORKSPACE"
+          python confere_regua.py ../estudo_anterior
+
+      - name: Voltar à régua anterior
+        if: steps.regua.outcome != 'success'
+        run: |
+          echo "::warning::a régua da v3 não foi medida hoje; a tela usa a do repositório"
+          git checkout -- estudo
+
       # Primeiro a faixa extrema (v3): ela lê os cortes e as medidas do laboratório em `estudo/` e
       # grava `saida/estado.json`, de onde as outras duas tiram o contador. A tela de gatilhos (v2)
       # foi descontinuada em 04/11/2026; o registro dela continua na página de método.
       - name: Gerar a tela da faixa extrema
+        run: python gerar_extremos.py
+
+      # O painel só dos destaques, lidos do `estado.json` que o passo acima gravou. Num dia de queda
+      # geral há muitos destaques: o limite corta, e quem não foi medido sai com um traço.
+      - name: Medir o painel dos destaques
+        id: painel
+        if: steps.preparo.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          cd ../laboratorio
+          PYTHONPATH=src ../ambiente_lab/bin/python -m robusta_ml.painel_classificacao
+
+      # De novo, agora para gravar as páginas de painel. Os papéis já medidos contam mesmo quando a
+      # medida foi cortada no meio.
+      - name: Gerar a tela com os painéis
+        if: steps.preparo.outcome == 'success'
         run: python gerar_extremos.py
 
       # Bancos e elétricas (v4): lê os cortes do laboratório e o contador gravado pelo passo acima.
@@ -103,5 +170,16 @@ jobs:
         with:
           path: saida
 
-      - id: publicacao
+      # Em 24, 25 e 28/11/2026 este passo não achou o pacote enviado dois segundos antes ("No artifacts
+      # named github-pages"). Uma segunda tentativa, depois de um minuto, cobre essa demora.
+      - id: primeira
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Esperar antes de tentar de novo
+        if: steps.primeira.outcome == 'failure'
+        run: sleep 60
+
+      - id: segunda
+        if: steps.primeira.outcome == 'failure'
         uses: actions/deploy-pages@v4

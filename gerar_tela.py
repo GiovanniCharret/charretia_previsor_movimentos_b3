@@ -55,6 +55,8 @@ ZONA = (0, 1, 2)
 # Decil de alerta de "ganhar menos" (pedido do usuário, 25/11/2026). No teste da v1 na forma da v3,
 # o decil 9 do Ibovespa (cinco divisões, dias, frequência de não perder) foi a única leitura que
 # passou a correção: −20,8 pontos, valor-p corrigido 0,020. No BOVA11, mesma direção sem passar.
+# Em 12/12/2026, medido como "caiu" no laboratório (estudo da ponta short, DIARIO_MODELOS_NA_CAUDA.md),
+# o Ibovespa no decil 9 caiu em 51% a 100% das vezes em 45 pregões, contra 31% a 58% num dia qualquer.
 ALERTA = (9,)
 
 def estado_de_hoje(prices, window, horizon, slope_lag, vol_lag, n_faixas, data_inicio_teste):
@@ -219,10 +221,11 @@ def monta_pagina(indice, template, agora=None, estado=None):
             "O mercado inteiro está na zona onde o viés de alta foi observado."
         veredito, classe_veredito = "mercado na zona", "v-zona"
     elif indice["decil"] in ALERTA:
-        # O índice está no decil de cima: historicamente, ganhou menos nos 45 pregões seguintes.
+        # O índice está no decil de cima: historicamente, caiu com mais frequência nos 45 pregões
+        # seguintes (texto corrigido em 12/12/2026; antes dizia "não cair").
         titulo, sub = f"{t} está afastado para cima", \
-            ("Em dias assim, o índice subiu com menos frequência nos 45 pregões seguintes. "
-             "É ganhar menos, não cair: não é sinal de venda.")
+            ("Em dias assim, o índice caiu com mais frequência nos 45 pregões seguintes. "
+             "De 2022 em diante a diferença encolheu: é alerta, não sinal de venda.")
         veredito, classe_veredito = "tende a ganhar menos", "v-alerta"
     else:
         # Nem uma ponta nem a outra.

@@ -36,6 +36,9 @@ mede nada novo, apenas se aplica o que já foi medido e validado fora da amostra
 | `estudo/faixa_extrema_cortes.csv`, `estudo/faixa_extrema_medidas.csv`, `estudo/faixa_extrema_por_janela.csv` | os limiares, as frequências agregadas e as frequências janela a janela da faixa extrema, **exportados pelo laboratório** por `robusta_ml.faixa_extrema` (ver `estudo/PROVENIENCIA_FAIXA_EXTREMA.md`) |
 | `estudo/setores_cortes.csv`, `estudo/setores_por_janela.csv` | os limiares do decil 0 e as frequências janela a janela dos 18 papéis da v4, com o setor, **exportados pelo laboratório** por `robusta_ml.setores_v4` (ver `estudo/PROVENIENCIA_SETORES.md`) |
 | `estudo/amplitude_limiares.csv`, `estudo/amplitude_excessos.csv` | o limiar de "muitos papéis" por média e percentil, e o excesso de cada tipo de queda, que a v3.1 usa para separar queda larga de isolada e calcular a frequência ajustada; **exportados pelo laboratório** (ver `estudo/PROVENIENCIA_AMPLITUDE.md`) |
+| `estudo/painel/{TICKER}.json` | as métricas de classificação da regra da v3 e a faixa do acaso de cada destaque, **medidas pelo fluxo de publicação** com `robusta_ml.painel_classificacao` do laboratório; não versionado |
+| `confere_regua.py` | recusa a régua da v3 medida pelo fluxo quando ela vem com buracos |
+| `painel.py`, `template_painel.html` | a página de painel de cada destaque da v3 (`saida/painel_{TICKER}.html`) |
 | `nucleo/` | cópia do que as telas usam do laboratório (ver *Proveniência do núcleo*) |
 | `saida/*.html` | as quatro páginas geradas |
 | `planilha_estudo.py` | monta a planilha de estudo da faixa extrema: a série linha a linha, com o treino e o teste de cada divisão |
@@ -239,8 +242,8 @@ Nas páginas abertas, confira:
 
 ## Publicação
 
-`.github/workflows/publicar.yml` roda a cada push na `main`, às 18h30 de Brasília em dias úteis, e
-por clique manual (`Run workflow`). O passo `configure-pages` usa `enablement: true`, então **o
+`.github/workflows/publicar.yml` roda a cada push na `main`, em dias úteis (agendado para 18h30 de
+Brasília, mas o GitHub atrasa para a noite ou a madrugada) e por clique manual (`Run workflow`). O passo `configure-pages` usa `enablement: true`, então **o
 próprio workflow habilita o Pages** na primeira execução — não é preciso acertar `Settings` → `Pages`
 à mão.
 

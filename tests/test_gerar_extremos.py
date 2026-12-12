@@ -349,3 +349,21 @@ def test_a_pagina_nao_aponta_para_a_tela_de_gatilhos_descontinuada():
     # A v2 saiu do site em 04/11/2026: um link para `alertas.html` viraria um 404.
     html = (RAIZ / "template_extremos.html").read_text(encoding="utf-8")
     assert "alertas.html" not in html
+
+
+class TestDataDaRegua:
+    def test_le_a_data_da_proveniencia_do_laboratorio(self, tmp_path):
+        from gerar_extremos import le_data_da_regua
+        arq = tmp_path / "PROVENIENCIA_FAIXA_EXTREMA.md"
+        arq.write_text("# x\n| exportado em | 30/11/2026 às 19:40 |\n", encoding="utf-8")
+        assert le_data_da_regua(arq) == "30/11/2026"
+
+    def test_sem_proveniencia_diz_que_nao_sabe(self, tmp_path):
+        from gerar_extremos import le_data_da_regua
+        assert le_data_da_regua(tmp_path / "nada.md") == "data desconhecida"
+
+    def test_a_pagina_mostra_a_data_ao_lado_do_pregao(self):
+        # A régua ficou seis semanas parada sem ninguém ver (30/11/2026).
+        t = pd.DataFrame()
+        html = _pagina(t, "2026-11-30", 98, data_regua="30/11/2026")
+        assert "régua medida em <b>30/11/2026</b>" in html and "{{" not in html

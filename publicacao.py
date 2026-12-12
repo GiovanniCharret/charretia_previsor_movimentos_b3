@@ -104,7 +104,7 @@ def copia_estatica(raiz, saida):
     return copiados
 
 
-def grava_estado(saida, n_papeis_alerta, n_gatilhos, data_pregao):
+def grava_estado(saida, n_papeis_alerta, n_gatilhos, data_pregao, destaques=()):
     """
     Registra o que o gerador de alertas descobriu, para as outras páginas lerem.
 
@@ -112,8 +112,9 @@ def grava_estado(saida, n_papeis_alerta, n_gatilhos, data_pregao):
     preferível a fazer a triagem recalcular os alertas — isso duplicaria 61 downloads e abriria a
     possibilidade de as duas páginas discordarem sobre o mesmo dia.
 
-    Entrada: saida (pasta publicada), n_papeis_alerta, n_gatilhos, data_pregao.
-    Fase 1: garantir a pasta e gravar as três informações.
+    Entrada: saida (pasta publicada), n_papeis_alerta, n_gatilhos, data_pregao, destaques (os papéis
+    em destaque; o laboratório lê a lista daqui para medir o painel só deles).
+    Fase 1: garantir a pasta e gravar as informações.
     Saída: o caminho gravado.
     """
     # Fase 1: um objeto pequeno, legível a olho nu se alguém precisar conferir.
@@ -121,7 +122,8 @@ def grava_estado(saida, n_papeis_alerta, n_gatilhos, data_pregao):
     caminho = saida / ARQUIVO_ESTADO
     caminho.write_text(json.dumps({"papeis_com_alerta": int(n_papeis_alerta),
                                    "gatilhos": int(n_gatilhos),
-                                   "data_pregao": str(data_pregao)},
+                                   "data_pregao": str(data_pregao),
+                                   "destaques": list(destaques)},
                                   ensure_ascii=False, indent=2),
                        encoding="utf-8", newline="\n")
     return caminho

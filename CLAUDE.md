@@ -112,6 +112,25 @@ indício medido **por dia** nos percentis de 2,5% e 5%. Regras que não devem se
   arquivos da amplitude). A tela não recalcula
   corte nem frequência, e **falha de propósito** se um dos três faltar.
 
+### A página de painel de cada destaque (30/11/2026)
+
+A coluna "painel" da v3 abre `painel_{TICKER}.html`, gravada por `gerar_extremos.py` com `painel.py` e
+`template_painel.html`. Regras:
+
+- **A tela não mede nada.** As métricas e a faixa do acaso vêm de `estudo/painel/{TICKER}.json`,
+  exportados por `robusta_ml.painel_classificacao`. Sem o arquivo, a linha sai com um traço.
+- **Só os destaques do dia têm página**, e as do dia anterior são apagadas antes.
+- **São quatro painéis**, escolhidos pelo usuário entre nove: o "gráficos" de novembro saiu por
+  excesso de detalhe. Há teste que impede os retirados de voltarem.
+- **É descrição, não teste**, e a página diz isso. A v4 não tem a coluna (`paineis=None`).
+- **O fluxo de publicação mede a régua da v3 e o painel todo dia** (decisão do usuário, 30/11/2026), com
+  o laboratório baixado no commit `LAB_COMMIT` do `publicar.yml`. Régua que falha ou perde mais de 5% dos
+  papéis é recusada por `confere_regua.py`, e vale a do repositório; a página mostra a data da régua.
+  `estudo/painel/` não é versionado.
+- **O painel é medido só para os destaques do dia**, lidos de `saida/estado.json`. A ordem é: `gerar_extremos.py`, `robusta_ml.painel_classificacao` (no
+  laboratório), `gerar_extremos.py` de novo, para gravar as páginas com a medida nova. Os arquivos de
+  papéis que não são destaque ficam com a data em que foram medidos, e a página mostra essa data.
+
 ### A v3.1 — a amplitude da queda (26/11/2026)
 
 Nasceu do teste do laboratório com o limiar travado no treino (indício, valor-p corrigido de 0,014
