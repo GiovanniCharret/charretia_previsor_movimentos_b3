@@ -146,9 +146,9 @@ jobs:
         run: |
           echo "conteúdo de saida/:"
           find saida -maxdepth 2 | sort
-          # As quatro páginas, os dois estilos e o estado do dia. Qualquer ausência aqui vira um 404
+          # As quatro páginas, a da v6 (aberta pela marca "caiu sozinho" da v3.2), os dois estilos e o estado do dia. Qualquer ausência aqui vira um 404
           # ou uma página sem formatação no ar — falha silenciosa, que só aparece ao abrir o site.
-          for arquivo in index.html extremos.html setores.html metodo.html estilo.css estilo_componentes.css; do
+          for arquivo in index.html extremos.html colados.html setores.html metodo.html estilo.css estilo_componentes.css; do
             test -f "saida/$arquivo" \
               || { echo "::error::$arquivo não está na pasta publicada"; exit 1; }
           done

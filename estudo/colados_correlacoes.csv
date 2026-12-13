@@ -1,0 +1,96 @@
+ticker,setor,correlacao,colado
+ABEV3,Bebidas,,False
+ALOS3,Exploração de Imóveis,0.8699,True
+ALPA4,"Tecidos, Vestuário e Calçados",0.5812,False
+ANIM3,Diversos,,False
+ASAI3,Comércio e Distribuição,0.5351,False
+AXIA3,Energia Elétrica,0.1604,False
+AZZA3,Comércio,0.5117,False
+B3SA3,Serviços Financeiros Diversos,,False
+BBAS3,Intermediários Financeiros,0.6589,False
+BBDC3,Intermediários Financeiros,0.7298,True
+BBDC4,Intermediários Financeiros,0.8149,True
+BBSE3,Previdência e Seguros,0.4132,False
+BEEF3,Alimentos Processados,,False
+BHIA3,Comércio,0.5247,False
+BPAC11,Intermediários Financeiros,0.6381,False
+BRAP4,Mineração,0.794,True
+BRAV3,"Petróleo, Gás e Biocombustíveis",0.47,False
+BRKM5,Químicos,,False
+BRSR6,Intermediários Financeiros,0.5967,False
+CEAB3,Comércio,0.6526,False
+CMIG4,Energia Elétrica,0.066,False
+CMIN3,Mineração,0.5639,False
+COGN3,Diversos,,False
+CPFE3,Energia Elétrica,0.0514,False
+CPLE3,Energia Elétrica,0.1699,False
+CSAN3,"Petróleo, Gás e Biocombustíveis",0.4541,False
+CSMG3,Água e Saneamento,0.6805,True
+CSNA3,Siderurgia e Metalurgia,0.7382,True
+CURY3,Construção Civil,0.7201,True
+CVCB3,Viagens e Lazer,,False
+CXSE3,Previdência e Seguros,0.4266,False
+CYRE3,Construção Civil,0.68,True
+DIRR3,Construção Civil,0.6534,False
+ECOR3,Transporte,0.6877,True
+EGIE3,Energia Elétrica,0.2025,False
+EMBJ3,Material de Transporte,0.252,False
+ENEV3,Energia Elétrica,0.2968,False
+ENGI11,Energia Elétrica,0.7243,True
+EQTL3,Energia Elétrica,0.4818,False
+EZTC3,Construção Civil,0.6624,True
+FLRY3,"Serviços Médicos, Hospitalares, Análises e Diagnósticos",0.5518,False
+GGBR4,Siderurgia e Metalurgia,0.8145,True
+GOAU4,Siderurgia e Metalurgia,0.8132,True
+HAPV3,"Serviços Médicos, Hospitalares, Análises e Diagnósticos",0.4979,False
+HYPE3,Comércio e Distribuição,0.5287,False
+IGTI11,Exploração de Imóveis,0.8722,True
+IRBR3,Previdência e Seguros,0.3387,False
+ISAE4,Energia Elétrica,0.1547,False
+ITSA4,Intermediários Financeiros,0.6787,True
+ITUB4,Intermediários Financeiros,0.8152,True
+JHSF3,Construção Civil,0.5029,False
+KLBN11,Madeira e Papel,,False
+LREN3,Comércio,0.6072,False
+LWSA3,Programas e Serviços,,False
+MBRF3,Alimentos Processados,,False
+MGLU3,Comércio,0.5499,False
+MOTV3,Transporte,0.7007,True
+MOVI3,Diversos,,False
+MRVE3,Construção Civil,0.6665,True
+MULT3,Exploração de Imóveis,0.8743,True
+NATU3,Produtos de Uso Pessoal e de Limpeza,,False
+PETR3,"Petróleo, Gás e Biocombustíveis",0.5226,False
+PETR4,"Petróleo, Gás e Biocombustíveis",0.5046,False
+POMO4,Material de Transporte,0.4497,False
+PRIO3,"Petróleo, Gás e Biocombustíveis",0.3723,False
+PSSA3,Previdência e Seguros,0.42,False
+RADL3,Comércio e Distribuição,0.4956,False
+RAIL3,Transporte,0.5093,False
+RAPT4,Material de Transporte,0.4451,False
+RDOR3,"Serviços Médicos, Hospitalares, Análises e Diagnósticos",0.5666,False
+RENT3,Diversos,,False
+ROXO34,Intermediários Financeiros,0.2911,False
+SANB11,Intermediários Financeiros,0.6887,True
+SAPR11,Água e Saneamento,0.6556,False
+SAUD3,"Serviços Médicos, Hospitalares, Análises e Diagnósticos",0.4107,False
+SBSP3,Água e Saneamento,0.6842,True
+SIMH3,Holdings Diversificadas,,False
+SMFT3,Viagens e Lazer,,False
+SUZB3,Madeira e Papel,,False
+TAEE11,Energia Elétrica,0.4012,False
+TASA4,Máquinas e Equipamentos,,False
+TEND3,Construção Civil,0.6618,True
+TIMS3,Telecomunicações,,False
+TOTS3,Programas e Serviços,,False
+UGPA3,"Petróleo, Gás e Biocombustíveis",0.3758,False
+USIM5,Siderurgia e Metalurgia,0.7293,True
+VALE3,Mineração,0.7699,True
+VAMO3,Diversos,,False
+VBBR3,"Petróleo, Gás e Biocombustíveis",0.5881,False
+VIVA3,"Tecidos, Vestuário e Calçados",0.6396,False
+VIVT3,Telecomunicações,,False
+VULC3,"Tecidos, Vestuário e Calçados",0.5858,False
+WEGE3,Máquinas e Equipamentos,,False
+XPBR31,Intermediários Financeiros,0.6282,False
+YDUQ3,Diversos,,False

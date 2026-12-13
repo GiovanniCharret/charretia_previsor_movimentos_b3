@@ -209,6 +209,13 @@ VERSOES = [
                            "medidos <b>a cada publicação</b>, com a história completa de cada papel. A "
                            "página mostra a data da medida. A regra é a mesma, mas os destaques de antes "
                            "e de depois desta data não vieram da mesma régua."),
+            ("13/12/2026", "<b>v3.2: o papel que caiu sozinho, longe do setor.</b> No laboratório, o "
+                           "papel do terço mais correlacionado com o próprio setor que chegou ao corte "
+                           "de 2,5% enquanto o setor não estava no fundo caiu, em 45 pregões, em 72% "
+                           "dos dias (valor-p 0,005), com retorno médio de −16%. A hipótese nasceu "
+                           "desses dados, são doze episódios e a réplica fora da lista ficou sem casos; "
+                           "por isso entra como <b>alerta</b>: a linha ganha a marca <b>caiu sozinho</b>, "
+                           "na cor de alerta, e sai da contagem de destaques. A regra da v3 não mudou."),
         ],
         "receita": None,
     },

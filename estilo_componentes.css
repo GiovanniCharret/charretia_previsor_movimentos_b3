@@ -164,3 +164,15 @@ thead th .sub2 { text-transform:none; letter-spacing:0; font-weight:400; opacity
 .quadro.isolada .papel, .quadro.isolada .destaque { color:var(--ink-2); }
 .asterisco { margin:12px 0 0; font-family:var(--serif); font-size:13px; color:var(--ink-3); max-width:90ch; }
 .asterisco b { font-family:var(--display); font-weight:600; font-size:12.5px; color:var(--ink-2); }
+/* v3.2 (13/12/2026): o papel colado ao setor que caiu sozinho. A linha leva a cor de alerta do site, a mesma
+   do decil 9 da v1: aqui a leitura da faixa extrema se inverte (proteção contra ficar comprado). */
+tr.descolado td { background:var(--alerta-fundo); }
+tr.descolado .papel, tr.descolado .destaque { color:var(--alerta); }
+.papel .chip { margin-left:8px; vertical-align:1px; }
+/* v6 (13/12/2026): a tela do papel que caiu sozinho aponta o contrário da v3, então troca o acento verde e o
+   ocre da tese pela cor de alerta. Os tokens de alerta já existem nos dois temas; aqui só são reapontados. */
+.tela-alerta { --acento:var(--alerta); --acento-fundo:var(--alerta-fundo);
+               --forte:var(--alerta); --forte-fundo:var(--alerta-fundo);
+               --moderada:var(--alerta); --moderada-fundo:var(--alerta-fundo); }
+.tela-alerta .tese { border-color:color-mix(in srgb, var(--alerta) 35%, transparent); }
+a.chip { text-decoration:none; }

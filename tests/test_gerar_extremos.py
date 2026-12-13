@@ -367,3 +367,55 @@ class TestDataDaRegua:
         t = pd.DataFrame()
         html = _pagina(t, "2026-11-30", 98, data_regua="30/11/2026")
         assert "régua medida em <b>30/11/2026</b>" in html and "{{" not in html
+
+
+class TestCaiuSozinho:
+    """A v3.2 (13/12/2026): o papel colado ao setor que caiu sozinho até o corte de 2,5%."""
+
+    def _fech(self, *series):
+        idx = pd.bdate_range("2026-01-01", periods=4)
+        return {t: pd.Series(v, index=idx, dtype=float) for t, v in series}
+
+    def test_o_indice_dos_pares_e_a_media_de_peso_igual_dos_retornos(self):
+        from gerar_extremos import indice_dos_pares
+        f = self._fech(("A", [10, 11, 11, 11]), ("B", [20, 20, 22, 22]))
+        r = indice_dos_pares(f, ["A", "B"]).pct_change().dropna()
+        assert r.tolist() == pytest.approx([0.05, 0.05, 0.0])
+
+    def test_sem_dois_pares_com_preco_o_indice_fica_vazio(self):
+        from gerar_extremos import indice_dos_pares
+        f = self._fech(("A", [10, 11, 11, 11]))
+        assert indice_dos_pares(f, ["A", "FALTOU3"]) is None
+
+    def test_descola_so_na_media_do_corte_de_2_5_com_o_setor_fora_do_fundo(self):
+        from gerar_extremos import janelas_descoladas
+        # Papel abaixo de 2,5% nas médias 20 e 90; o setor está acima do corte só na de 20.
+        assert janelas_descoladas([20, 90], {20: 0.1, 90: -2.0, 5: 1.0}, {20: -0.5, 90: -0.5, 5: -0.5}) == [20]
+
+    def test_media_sem_escore_do_setor_ou_sem_corte_nao_descola(self):
+        from gerar_extremos import janelas_descoladas
+        assert janelas_descoladas([20, 90], {20: np.nan}, {20: -0.5}) == []
+
+    def test_a_tabela_ganha_a_marca_e_a_pagina_tira_da_contagem(self):
+        from gerar_extremos import acrescenta_descolamento
+        t = acrescenta_descolamento(TestPagina()._tabela(), {"FUNDO3": [20]})
+        assert t.set_index("ticker")["descolado"].to_dict() == {"FUNDO3": True, "RASO3": False, "NATU3": False}
+        html = _pagina(t, "2026-10-09", 98)
+        assert "caiu sozinho" in html and "<tr class='descolado'>" in html
+        # A marca abre a tela da v6, na linha do papel.
+        assert "href='colados.html#FUNDO3'" in html
+        # FUNDO3 continua na tabela, mas o título conta só a RASO3.
+        assert "<td class='esq papel'>FUNDO3" in html and "1 destaque na faixa extrema" in html
+        assert "1 papel caiu sozinho, longe do setor" in html
+        # O painel conta como o título: a FUNDO3 (queda larga, 2,5%) sai do cartão.
+        assert "<span class='qt'>0</span><span class='nome'>queda larga · 2,5%" in html
+
+    def test_sem_descolado_a_pagina_nao_fala_disso(self):
+        from gerar_extremos import acrescenta_descolamento
+        html = _pagina(acrescenta_descolamento(TestPagina()._tabela(), {}), "2026-10-09", 98)
+        assert "<tr class='descolado'>" not in html and "longe do setor" not in html.split("Como ler")[0]
+
+    def test_tabela_vazia_ganha_as_colunas(self):
+        from gerar_extremos import acrescenta_descolamento
+        t = acrescenta_descolamento(_com_queda(pd.DataFrame(columns=COLUNAS)), {"X": [5]})
+        assert "descolado" in t.columns and t.empty

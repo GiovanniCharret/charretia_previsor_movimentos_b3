@@ -44,6 +44,8 @@ from nucleo.features_mma import build_features              # distância até a 
 from nucleo.qualidade_dados import apara_inicio             # corta a cabeça anterior à listagem
 from nucleo.faixas import add_dist_zscore                   # distância ÷ desvio-padrão móvel
 from math import ceil                                       # arredondamento do período
+from gerar_colados import (ARQUIVO_CORRELACOES, dias_seguidos,         # a tela da v6
+                            monta_pagina as monta_pagina_v6)
 from publicacao import barra_de_abas, copia_estatica, grava_estado   # o que as páginas dividem
 from planilha_estudo import grava_estudo_do_papel, link_planilha     # a planilha de estudo
 from painel import DIR_PAINEL, grava_painel, link_painel             # a página de painel do papel
@@ -69,6 +71,8 @@ FORA_DA_AMPLITUDE = {"BOVA11", "SMAL11", "IBOV11"}
 ARQUIVO_PROVENIENCIA = "estudo/PROVENIENCIA_FAIXA_EXTREMA.md"
 ARQUIVO_LIMIARES = "estudo/amplitude_limiares.csv"
 ARQUIVO_EXCESSOS = "estudo/amplitude_excessos.csv"
+# v3.2: os papéis colados ao setor, as empresas pares de cada um e o corte de 30% do índice delas.
+ARQUIVO_COLADOS = "estudo/colados_v32.csv"
 
 
 def pregoes_necessarios(janela_maxima, vol_lag, folga):
@@ -441,6 +445,86 @@ def acrescenta_queda(tabela, situacoes, contagens, limiares, excessos):
     return t
 
 
+def le_colados(colados):
+    """
+    Os papéis colados ao setor, lidos do laboratório: as pares e o corte do índice delas por média.
+
+    Por que existe: a v3.2 precisa saber quem acompanhar e com quem comparar, e isso é medido no
+    laboratório sobre a história completa — a tela não recalcula correlação nem corte.
+
+    Entrada: colados (DataFrame com ticker, pares separadas por ";", janela e corte_setor).
+    Saída: dicionário {papel: {"pares": [...], "cortes": {janela: corte}}}.
+    """
+    saida = {}
+    for t, g in colados.groupby("ticker"):
+        # As pares são as mesmas em todas as linhas do papel; os cortes mudam com a média.
+        saida[t] = {"pares": str(g["pares"].iloc[0]).split(";"),
+                    "setor": str(g["setor"].iloc[0]) if "setor" in g else "",
+                    "correlacao": float(g["correlacao"].iloc[0]) if "correlacao" in g else np.nan,
+                    "cortes": {int(w): float(c) for w, c in zip(g["janela"], g["corte_setor"])}}
+    return saida
+
+
+def indice_dos_pares(fechamentos, pares):
+    """
+    O índice de peso igual das empresas pares de um papel, refeito com os preços já baixados.
+
+    Por que existe: para saber se o setor acompanhou a queda é preciso o escore do setor hoje. Os
+    preços das pares já foram baixados para a própria v3, então não há download a mais. O escore é
+    uma razão (distância à média sobre o desvio dela), e não depende do nível em que o índice começa.
+
+    Entrada: fechamentos ({papel: Series de fechamento}), pares (lista de papéis).
+    Fase 1: os retornos diários das pares que têm preço.
+    Fase 2: a média de cada dia, exigindo duas pares ou mais (a regra do laboratório).
+    Fase 3: acumular em nível.
+    Saída: Series do índice; None quando há menos de duas pares com preço.
+    """
+    # Fase 1: só as pares baixadas com sucesso.
+    r = pd.concat([fechamentos[p].pct_change() for p in pares if p in fechamentos], axis=1)
+    if r.shape[1] < 2:
+        return None
+    # Fase 2: média dos disponíveis no dia; com menos de dois, o dia fica sem retorno.
+    media = r.mean(axis=1).where(r.notna().sum(axis=1) >= 2)
+    # Fase 3: o nível, a partir do dia anterior ao primeiro retorno (que é a base, valendo 1).
+    valido = media.notna().cummax()
+    return (1 + media.fillna(0)).cumprod().where(valido | valido.shift(-1, fill_value=False))
+
+
+def janelas_descoladas(janelas_2_5, escores_setor, cortes_setor):
+    """
+    As médias em que o papel está no corte de 2,5% e o setor NÃO está no fundo (acima do corte de 30%).
+
+    Por que existe: é a regra da v3.2, travada no laboratório em 13/12/2026 — o papel colado que caiu
+    sozinho. Média sem escore do setor ou sem corte não conta nem a favor nem contra.
+
+    Entrada: janelas_2_5 (médias do papel abaixo de 2,5% hoje), escores_setor ({janela: escore do
+    índice das pares hoje}), cortes_setor ({janela: corte de 30%}).
+    Saída: lista ordenada das médias em que o papel caiu sozinho.
+    """
+    return sorted(w for w in janelas_2_5
+                  if not np.isnan(escores_setor.get(w, np.nan)) and w in cortes_setor
+                  and escores_setor[w] > cortes_setor[w])
+
+
+def acrescenta_descolamento(tabela, descolados):
+    """
+    Marca na tabela do dia quem caiu sozinho, longe do setor (v3.2).
+
+    Entrada: tabela (a do dia), descolados ({papel: lista de médias em que caiu sozinho}).
+    Saída: a tabela com as colunas `descolado` (verdadeiro ou falso) e `janelas_descoladas`.
+    """
+    t = tabela.copy()
+    # A marca só vale para quem tem alguma média na regra.
+    t["descolado"] = [bool(descolados.get(x)) for x in t["ticker"]]
+    t["janelas_descoladas"] = [",".join(map(str, descolados.get(x, []))) for x in t["ticker"]]
+    return t
+
+
+def _descolado(r):
+    """A linha está marcada como 'caiu sozinho'? Tabelas sem a coluna (antes da v3.2) dizem que não (helper)."""
+    return bool(r.get("descolado", False))
+
+
 def _visivel(tabela):
     """
     Quais linhas viram destaque na página (helper).
@@ -484,8 +568,12 @@ def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False, paineis=Non
     # O negrito fica no número que o usuário lê: o ajustado, quando existe.
     ajuste = f"<td class='destaque'>{_pct(r['freq_ajustada'])}</td>" if ajustada else ""
     classe_freq = "" if ajustada else " class='destaque'"
-    return (f"<tr>"
-            f"<td class='esq papel'>{r['ticker']}</td>"
+    # v3.2: o papel colado que caiu sozinho leva o selo de alerta e a linha pintada.
+    # A marca é um link: abre a tela da v6 (gerar_colados.py) na linha do papel.
+    selo = (f" <a class='chip c-alerta' href='colados.html#{r['ticker']}' "
+            f"title='o que quer dizer: abre a tela da v6'>caiu sozinho</a>" if _descolado(r) else "")
+    return (f"<tr class='descolado'>" if selo else "<tr>") + (
+            f"<td class='esq papel'>{r['ticker']}{selo}</td>"
             f"<td class='esq'>{janelas}</td>"
             f"<td class='esq'>{horizonte}</td>"
             f"<td{classe_freq}>{_pct(r['freq'])}</td>"
@@ -610,7 +698,11 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
     d_i25 = acima[np.isclose(faixa, 0.025) & (queda == "isolada")] if len(acima) else acima
     d_l5 = acima[np.isclose(faixa, 0.05) & (queda == "larga")] if len(acima) else acima
     n_i5 = int((np.isclose(faixa, 0.05) & (queda == "isolada")).sum()) if len(acima) else 0
-    total, largas = len(d_l25) + len(d_i25) + len(d_l5), len(d_l25) + len(d_l5)
+    # v3.2: quem caiu sozinho continua na tabela, com o selo, mas não conta como destaque.
+    sozinho = lambda d: int(d["descolado"].astype(bool).sum()) if "descolado" in d and len(d) else 0  # noqa: E731
+    n_sozinhos = sozinho(d_l25) + sozinho(d_i25) + sozinho(d_l5)
+    total = len(d_l25) + len(d_i25) + len(d_l5) - n_sozinhos
+    largas = len(d_l25) + len(d_l5) - sozinho(d_l25) - sozinho(d_l5)
     # Fase 1: o título diz o estado do dia sem adjetivo.
     if total == 0:
         titulo = "Nenhum destaque hoje"
@@ -626,8 +718,14 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
                 f"frequência não superou a taxa-base.")
     else:
         nota = "Nenhum papel está na faixa extrema hoje." if na_faixa == 0 else ""
+    if n_sozinhos:
+        pl = "papéis caíram sozinhos" if n_sozinhos > 1 else "papel caiu sozinho"
+        nota += (f" {n_sozinhos} {pl}, longe do setor: aparece{'m' if n_sozinhos > 1 else ''} com o selo "
+                 f"de alerta e fora da contagem de destaques.")
     # Fase 2: o painel e as três seções.
-    painel = _painel_html(len(d_l25), len(d_i25), len(d_l5), n_i5, excessos)
+    # Os cartões contam como o título: quem caiu sozinho não entra.
+    painel = _painel_html(len(d_l25) - sozinho(d_l25), len(d_i25) - sozinho(d_i25),
+                          len(d_l5) - sozinho(d_l5), n_i5, excessos)
     larga = "<span class='chip c-forte'>larga</span>"
     isolada = "<span class='chip c-fraca'>isolada</span>"
     corpo = (_secao_html(f"{larga} Abaixo do percentil de 2,5%", "muitos outros papéis caíram junto",
@@ -654,6 +752,51 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
                          ("N_PAPEIS", str(n_papeis))):
         template = template.replace("{{" + marca + "}}", valor)
     return template
+
+
+def grava_tela_v6(raiz, saida, colados, descolados, indices, fechamentos, cortes, situacoes,
+                  planilhas, data_pregao, n_alerta):
+    """
+    Grava `colados.html`, a tela da v6, com quem caiu sozinho hoje e desde quando.
+
+    Por que existe aqui: a v6 usa os preços, os cortes e os índices das pares que a v3 já tem em
+    memória; um gerador separado baixaria tudo de novo. A renderização fica em `gerar_colados`.
+
+    Entrada: raiz, saida, colados (saída de `le_colados`), descolados ({papel: médias}), indices
+    ({papel: nível do índice das pares}), fechamentos, cortes (todos os papéis), situacoes,
+    planilhas (papéis com planilha da v3 gravada), data_pregao, n_alerta (contador da aba).
+    Fase 1: uma linha por papel que caiu sozinho, com a duração.
+    Fase 2: a planilha de estudo — a da v3, quando já existe; senão, uma própria.
+    Fase 3: renderizar e gravar.
+    Saída: None.
+    """
+    arq = raiz / ARQUIVO_CORRELACOES
+    if not arq.exists():
+        print(f"  AVISO: {arq.name} não existe; a tela da v6 não foi gravada")
+        return
+    linhas, arquivos = [], {}
+    for t, janelas in descolados.items():
+        if not janelas:
+            continue
+        # Fase 1: os cortes de 2,5% do papel nas médias de hoje, e a sequência até hoje.
+        c = cortes[(cortes["ticker"] == t) & np.isclose(cortes["percentil"], 0.025)]
+        cortes_papel = {int(w): float(x) for w, x in zip(c["janela"], c["corte"])}
+        n, desde = dias_seguidos(fechamentos[t], indices[t], janelas, cortes_papel,
+                                 colados[t]["cortes"], config.VOL_LAG)
+        linhas.append({"ticker": t, "setor": colados[t]["setor"], "correlacao": colados[t]["correlacao"],
+                       # As médias como na v3 (o corte de 2,5%), para manter o padrão de exibição.
+                       "janelas": faixa_de_janelas(situacoes[t]["lista_2_5"], situacoes[t]["acompanhadas"]),
+                       "desde": desde, "pregoes": n})
+        # Fase 2: a planilha.
+        if t in planilhas:
+            arquivos[t] = f"extremos_{t}.xlsx"
+        elif grava_estudo_do_papel(saida / "dados", f"colados_{t}.xlsx", t, janelas, 45, 0.025):
+            arquivos[t] = f"colados_{t}.xlsx"
+    # Fase 3: a página, como subpágina da faixa extrema.
+    html = monta_pagina_v6((raiz / "template_colados.html").read_text(encoding="utf-8"), linhas,
+                           pd.read_csv(arq), data_pregao, barra_de_abas("extremos", n_alerta), arquivos)
+    (saida / "colados.html").write_text(html, encoding="utf-8", newline="\n")
+    print(f"  tela da v6 gravada: {len(linhas)} papéis caíram sozinhos")
 
 
 def main() -> None:
@@ -694,6 +837,7 @@ def main() -> None:
 
     # Fase 2: um papel por vez.
     situacoes, falhas, data_pregao, escores_do_dia = {}, [], "", {}
+    fechamentos = {}  # v3.2: os fechamentos baixados, para refazer o índice das pares sem baixar de novo
     barra = tqdm(papeis, desc="papéis", unit="papel", ncols=78, file=sys.stdout)
     for t in barra:
         c = cortes[cortes["ticker"] == t]
@@ -708,6 +852,7 @@ def main() -> None:
             barra.write(f"  ERRO {t:<8} {erro}")
             continue
         data_pregao = max(data_pregao, str(prices.index[-1].date()))
+        fechamentos[t] = prices["Close"]
         escores_do_dia[t] = escores_de_hoje(prices, janelas, config.VOL_LAG, config.SLOPE_LAG)
         s = situacao_do_papel(escores_do_dia[t], c)
         situacoes[t] = s
@@ -723,9 +868,31 @@ def main() -> None:
     contagens = amplitude_do_dia(escores_do_dia, cortes_todos)
     tabela = acrescenta_queda(monta_tabela(situacoes, medidas, por_janela), situacoes, contagens,
                               limiares, excessos)
+    # v3.2: quem é colado ao setor e caiu sozinho. Sem o arquivo do laboratório, ninguém é marcado.
+    arq_colados = raiz / ARQUIVO_COLADOS
+    colados = le_colados(pd.read_csv(arq_colados)) if arq_colados.exists() else {}
+    if not colados:
+        print(f"  AVISO: {arq_colados.name} não existe; a marca 'caiu sozinho' (v3.2) fica desligada")
+    descolados, indices = {}, {}
+    for t, c in colados.items():
+        # Só interessa quem está no corte de 2,5% hoje.
+        if t not in situacoes or not situacoes[t]["lista_2_5"]:
+            continue
+        indice = indice_dos_pares(fechamentos, c["pares"])
+        if indice is None:
+            continue
+        indices[t] = indice
+        esc = escores_de_hoje(pd.DataFrame({"Close": indice.dropna()}), sorted(c["cortes"]),
+                              config.VOL_LAG, config.SLOPE_LAG)
+        descolados[t] = janelas_descoladas(situacoes[t]["lista_2_5"], esc, c["cortes"])
+        if descolados[t]:
+            print(f"  CAIU SOZINHO {t:<8} médias {descolados[t]}")
+    tabela = acrescenta_descolamento(tabela, descolados)
     visiveis = _visivel(tabela)
-    destaques = int(visiveis.sum())
-    largas = int((visiveis & (tabela["queda"] == "larga")).sum()) if len(tabela) else 0
+    # Quem caiu sozinho aparece com o selo, mas não conta como destaque (nem no contador da aba).
+    sozinhos = tabela["descolado"].astype(bool) if len(tabela) else pd.Series([], dtype=bool)
+    destaques = int((visiveis & ~sozinhos).sum())
+    largas = int((visiveis & ~sozinhos & (tabela["queda"] == "larga")).sum()) if len(tabela) else 0
     print(f"\n  {len(tabela)} papéis na faixa extrema, {destaques} em destaque, {largas} em queda larga")
     if falhas:
         print(f"  {len(falhas)} papéis falharam no download: {', '.join(falhas)}")
@@ -748,6 +915,9 @@ def main() -> None:
                         data_pregao, destaques, no_extremo[0] if no_extremo else None,
                         int(r["horizonte"]), float(r["faixa"])):
             paineis.add(t)
+    # v6: a tela aberta pela marca "caiu sozinho", gravada todo dia (vazia quando ninguém caiu sozinho).
+    grava_tela_v6(raiz, saida, colados, descolados, indices, fechamentos, cortes_todos, situacoes,
+                  planilhas, data_pregao, destaques)
     html = monta_pagina((raiz / "template_extremos.html").read_text(encoding="utf-8"), tabela,
                         data_pregao, len(papeis), destaques,
                         planilhas, excessos, paineis, le_data_da_regua(raiz / ARQUIVO_PROVENIENCIA))
@@ -757,7 +927,7 @@ def main() -> None:
     # O estado do dia: é dele que a triagem e o método tiram o contador da aba "Faixa extrema", e o
     # laboratório, os papéis cujo painel precisa medir.
     grava_estado(saida, destaques, len(tabela), data_pregao,
-                 tabela.loc[visiveis, "ticker"].tolist() if len(tabela) else [])
+                 tabela.loc[visiveis & ~sozinhos, "ticker"].tolist() if len(tabela) else [])
     print(f"Página gravada em {saida / 'extremos.html'}")
 
 
