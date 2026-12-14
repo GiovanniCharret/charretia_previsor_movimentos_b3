@@ -41,7 +41,7 @@ jobs:
     env:
       # O commit do laboratório (repositório robusta_backtest) que mede a régua e o painel. Fixado de
       # propósito: mudar a medida do site é decisão, e não efeito de um envio lá.
-      LAB_COMMIT: 22c6b52a1064aa54a89b5d63a0ac15a1d53c428f
+      LAB_COMMIT: f995c5dee7f89774c4fd9d82f6c18adfcadbbfe7
       # As datas do carimbo são as de Brasília; o agendamento roda depois da meia-noite em UTC.
       TZ: America/Sao_Paulo
     environment:

@@ -3,16 +3,17 @@ Tela da v6: o papel colado ao setor que caiu sozinho. Subpágina da faixa extrem
 "caiu sozinho" da v3.2 e gravada por `gerar_extremos.py`, todo dia, com os preços que ele já baixou.
 
 Por que este módulo existe: no laboratório (13/12/2026, `planning/PLAN.md` de lá, "o colado que se
-descolou, sem classes irmãs"), o papel do terço mais correlacionado com o próprio setor que chegou ao
-corte de 2,5% da v3 enquanto o setor NÃO estava no fundo estava mais baixo 45 pregões depois em 72%
-dos dias (num dia qualquer, 47%), valor-p 0,005. A hipótese nasceu desses dados e se apoia em doze
+descolou, sem classes irmãs", e de novo com os grupos do usuário na lista pro, "o colado que caiu sozinho,
+grupos do usuário e lista pro"), o papel do terço mais correlacionado com o próprio grupo que chegou ao
+corte de 2,5% da v3 enquanto o setor NÃO estava no fundo estava mais baixo 45 pregões depois em 68%
+dos dias (num dia qualquer, 49%), valor-p 0,005. A hipótese nasceu na lista antiga e se apoia em 19
 episódios. A v3 só marca a linha; esta tela explica o que a marca quer dizer, mostra desde quando o
 papel cai sozinho e quem é acompanhado — e por que tantos setores ficam de fora.
 
 O que ela NÃO faz, de propósito: não recalcula correlação nem corte (vêm do laboratório, em
 `estudo/colados_v32.csv` e `estudo/colados_correlacoes.csv`); não mostra histórico por papel (de 8 a
 28 dias, um ou dois episódios: ruído que contradizia o número do grupo); não trata a duração como
-regra (o corte de dias nasceria dos mesmos doze episódios).
+regra (o corte de dias nasceria dos mesmos 19 episódios).
 """
 
 import numpy as np                                          # NaN e contas
@@ -121,12 +122,12 @@ def _acompanhados_html(correlacoes):
         setores = "; ".join(f"{st_}: " + ", ".join(sorted(g["ticker"]))
                             for st_, g in sorted(sem.groupby("setor"), key=lambda x: x[0]))
         itens += (f"<div class='verbete'><dt>sem índice de setor<br><span class='posicao'>{len(sem)} "
-                  f"papéis</span></dt><dd>Setores com menos de três papéis na lista, ou \"Diversos\": "
+                  f"papéis</span></dt><dd>Grupos com menos de três empresas com dados: "
                   f"não há outras empresas bastantes para formar o índice. {setores}.</dd></div>")
     corte_txt = f"{corte:.2f}".replace(".", ",") if not np.isnan(corte) else "—"
     intro = (f"<p class='sub'>A regra testada acompanha só o <b>terço da lista mais colado ao próprio "
              f"setor</b>: correlação de <b>{corte_txt} ou mais</b> — {int(colado.sum())} dos {len(com)} "
-             f"papéis que têm índice de setor. Em setores onde cada empresa anda por conta própria, quase "
+             f"papéis que têm índice de grupo (os grupos são os da lista do usuário, por negócio). Em grupos onde cada empresa anda por conta própria, quase "
              f"ninguém passa desse corte: nas <b>elétricas</b>, cada uma tem a sua concessão e o seu risco "
              f"regulatório; no <b>petróleo</b>, Petrobras, distribuidoras e produtoras independentes "
              f"respondem a coisas diferentes; no <b>varejo</b>, cada rede tem o seu público. Nesses "

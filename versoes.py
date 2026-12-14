@@ -216,6 +216,13 @@ VERSOES = [
                            "desses dados, são doze episódios e a réplica fora da lista ficou sem casos; "
                            "por isso entra como <b>alerta</b>: a linha ganha a marca <b>caiu sozinho</b>, "
                            "na cor de alerta, e sai da contagem de destaques. A regra da v3 não mudou."),
+            ("13/12/2026", "<b>A lista passou a ser a do usuário.</b> A v3 mede agora os papéis de "
+                           "<code>tickers_liquidos_pro.xlsx</code> do laboratório: a lista anterior sem a "
+                           "JBSS3 (saiu da bolsa brasileira em 2025), mais RECV3 e 33 papéis com liquidez de "
+                           "R$ 15 milhões por dia ou mais. A marca <b>caiu sozinho</b> passou a usar os grupos "
+                           "do usuário, por negócio, e a tirar a controladora do índice (a GOAU4 do da GGBR4). "
+                           "Medida de novo com esses grupos, a regra deu 68% de queda em 45 pregões, contra 49% "
+                           "num dia qualquer, com 19 episódios (valor-p 0,005)."),
         ],
         "receita": None,
     },

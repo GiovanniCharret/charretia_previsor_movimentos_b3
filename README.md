@@ -32,7 +32,7 @@ mede nada novo, apenas se aplica o que já foi medido e validado fora da amostra
 | `versoes.py` | o **registro histórico** das versões: pergunta, parâmetros, passo a passo e receita de retorno |
 | `template*.html` | as quatro páginas com marcadores `{{...}}` |
 | `estilo.css`, `estilo_componentes.css` | o sistema visual e os componentes, ambos linkados pelas quatro páginas |
-| `lista_tickers_liquidos.xlsx` | os 100 papéis líquidos rastreados pela triagem (coluna `ticker`); é cópia da lista do laboratório |
+| `lista_tickers_liquidos.xlsx` | os 134 papéis da lista pro do laboratório (`src/entrada/tickers_liquidos_pro.xlsx`, desde 13/12/2026), com grupo, controladora e receita dolarizada; é cópia, e quem a lê é o laboratório |
 | `estudo/faixa_extrema_cortes.csv`, `estudo/faixa_extrema_medidas.csv`, `estudo/faixa_extrema_por_janela.csv` | os limiares, as frequências agregadas e as frequências janela a janela da faixa extrema, **exportados pelo laboratório** por `robusta_ml.faixa_extrema` (ver `estudo/PROVENIENCIA_FAIXA_EXTREMA.md`) |
 | `estudo/setores_cortes.csv`, `estudo/setores_por_janela.csv` | os limiares do decil 0 e as frequências janela a janela dos 18 papéis da v4, com o setor, **exportados pelo laboratório** por `robusta_ml.setores_v4` (ver `estudo/PROVENIENCIA_SETORES.md`) |
 | `estudo/amplitude_limiares.csv`, `estudo/amplitude_excessos.csv` | o limiar de "muitos papéis" por média e percentil, e o excesso de cada tipo de queda, que a v3.1 usa para separar queda larga de isolada e calcular a frequência ajustada; **exportados pelo laboratório** (ver `estudo/PROVENIENCIA_AMPLITUDE.md`) |

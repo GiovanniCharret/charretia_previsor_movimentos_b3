@@ -5,12 +5,12 @@
 `faixa_extrema_cortes.csv` e `faixa_extrema_medidas.csv` são produzidos por
 `robusta_ml.faixa_extrema`, no repositório do laboratório (`rebuild_robusta_backtests`).
 
-| exportado em | 12/12/2026 às 19:30 |
+| exportado em | 13/12/2026 às 21:10 |
 |---|---|
-| commit do laboratório | `22c6b52` |
+| commit do laboratório | `8785fe4` |
 | árvore de trabalho | **com alterações não commitadas** |
-| papéis | 97 |
-| cortes medidos | 1746 |
+| papéis | 129 |
+| cortes medidos | 2322 |
 
 ## O que os números significam
 
