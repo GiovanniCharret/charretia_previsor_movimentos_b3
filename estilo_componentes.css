@@ -181,3 +181,7 @@ a.chip { text-decoration:none; }
 .env.larga { max-width:1280px; }
 td.ranking, th.ranking { text-align:center; width:56px; }
 td.ranking { font-family:var(--mono); font-weight:700; color:var(--ink-2); }
+/* Verbete com mais de um parágrafo: o primeiro encosta no topo, alinhado ao título do verbete. */
+.verbete dd p:first-child { margin-top:0; }
+.verbete dd p { margin:0 0 10px; }
+.verbete dd .quadro { margin:6px 0 12px; }

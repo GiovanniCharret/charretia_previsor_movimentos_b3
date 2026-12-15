@@ -541,13 +541,29 @@ def formato_do_dia(escores, mediana):
     papel, medida no laboratório).
     Saída: "velha", "nova", ou None quando falta escore num dos blocos ou a mediana.
     """
+    det = formato_detalhe(escores, mediana)
+    return det["formato"] if det else None
+
+
+def formato_detalhe(escores, mediana):
+    """
+    Os números por trás do selo: a média das curtas, a das longas, a diferença de hoje e a típica do papel.
+
+    Por que existe: o selo sozinho confundiu (14/12/2026): a KLBN11 tinha as nove médias no fundo e saiu
+    "queda nova", porque a regra é relativa — as curtas estavam 0,56 abaixo das longas, contra 0,18 nas
+    quedas passadas dela. A tela mostra esses números para o leitor conferir.
+
+    Entrada: escores ({janela: escore de hoje}), mediana (a diferença típica nos dias de faixa do papel).
+    Saída: dicionário com curtas, longas, hoje, mediana e formato; None sem as sete médias ou sem mediana.
+    """
     curtas = [escores.get(w, np.nan) for w in CURTAS]
     longas = [escores.get(w, np.nan) for w in LONGAS]
     # Sem as sete médias ou sem mediana, o formato não é lido: nada de chute.
     if pd.isna(mediana) or any(pd.isna(x) for x in curtas + longas):
         return None
-    d = float(np.mean(curtas) - np.mean(longas))
-    return "velha" if d >= mediana else "nova"
+    c, l_ = float(np.mean(curtas)), float(np.mean(longas))
+    return {"curtas": c, "longas": l_, "hoje": c - l_, "mediana": float(mediana),
+            "formato": "velha" if c - l_ >= mediana else "nova"}
 
 
 def le_deslocamentos_formato(desl):
@@ -562,7 +578,7 @@ def le_deslocamentos_formato(desl):
             for r in desl.itertuples()}
 
 
-def acrescenta_formato(tabela, formatos, deslocamentos):
+def acrescenta_formato(tabela, formatos, deslocamentos, detalhes=None):
     """
     Acrescenta à tabela do dia o formato de cada papel e a frequência ajustada pelo tempo na faixa.
 
@@ -579,7 +595,35 @@ def acrescenta_formato(tabela, formatos, deslocamentos):
         ok = r["formato"] in ("velha", "nova") and dd is not None and pd.notna(r["freq"])
         ajustes.append(min(1.0, max(0.0, r["freq"] + dd[r["formato"]])) if ok else np.nan)
     t["freq_formato"] = ajustes
+    # Os números do formato de cada papel, para o quadro "o formato de hoje" (ausentes sem medida).
+    detalhes = detalhes or {}
+    for campo in ("curtas", "longas", "hoje", "mediana"):
+        t[f"formato_{campo}"] = [(detalhes.get(x) or {}).get(campo, np.nan) for x in t["ticker"]]
     return t
+
+
+def _num2(x):
+    """Número com sinal, duas casas, vírgula e o sinal de menos tipográfico (helper de renderização)."""
+    return "—" if pd.isna(x) else f"{x:+.2f}".replace(".", ",").replace("-", "−")
+
+
+def _formato_hoje_html(d):
+    """
+    O quadro "o formato de hoje": para cada destaque com formato medido, os números que decidiram o selo (helper).
+    """
+    if d.empty or "formato_hoje" not in d or d["formato_hoje"].isna().all():
+        return "<p class='sub'><span class='posicao'>nenhum destaque com formato medido hoje</span></p>"
+    d = d[d["formato_hoje"].notna()].sort_values(["formato", "ticker"], key=lambda s: s.map({"velha": 0, "nova": 1}) if s.name == "formato" else s)
+    linhas = "".join(
+        f"<tr><td class='esq papel'>{r['ticker']}</td>"
+        f"<td class='esq'><span class='chip {'c-forte' if r['formato'] == 'velha' else 'c-fraca'}'>queda {r['formato']}</span></td>"
+        f"<td>{_num2(r['formato_curtas'])}</td><td>{_num2(r['formato_longas'])}</td>"
+        f"<td class='destaque'>{_num2(r['formato_hoje'])}</td><td>{_num2(r['formato_mediana'])}</td></tr>"
+        for _, r in d.iterrows())
+    return ("<div class='quadro'><table><thead><tr><th class='esq'>papel</th><th class='esq'>leitura</th>"
+            "<th>curtas <span class='sub2'>(5 a 30)</span></th><th>longas <span class='sub2'>(90 a 200)</span></th>"
+            "<th>diferença hoje</th><th>diferença típica do papel</th>"
+            f"</tr></thead><tbody>{linhas}</tbody></table></div>")
 
 
 def _ordena_ranking(d):
@@ -808,6 +852,8 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
         nota += (f" {n_sozinhos} {pl}, longe do setor: aparece{'m' if n_sozinhos > 1 else ''} com o selo "
                  f"de alerta e fora da contagem de destaques.")
     # Fase 2: o painel e as três seções.
+    # v3.3: os números do formato de cada destaque visível, para o "Como ler".
+    formato_hoje = _formato_hoje_html(pd.concat([d_l25, d_i25, d_l5]) if len(acima) else acima)
     # Os cartões contam como o título: quem caiu sozinho não entra.
     painel = _painel_html(len(d_l25) - sozinho(d_l25), len(d_i25) - sozinho(d_i25),
                           len(d_l5) - sozinho(d_l5), n_i5, excessos)
@@ -833,6 +879,7 @@ def monta_pagina(template, tabela, data_pregao, n_papeis, n_alerta=None, planilh
     # Fase 3: os marcadores. A barra vem de `publicacao` para ser igual em todas as páginas.
     for marca, valor in (("ABAS", barra_de_abas("extremos", n_alerta)), ("TITULO", titulo),
                          ("SELO", selo), ("NOTA", nota), ("PAINEL", painel), ("CORPO", corpo),
+                         ("FORMATO_HOJE", formato_hoje),
                          ("DATA_PREGAO", data_pregao), ("DATA_REGUA", data_regua),
                          ("N_PAPEIS", str(n_papeis))):
         template = template.replace("{{" + marca + "}}", valor)
@@ -975,17 +1022,18 @@ def main() -> None:
     tabela = acrescenta_descolamento(tabela, descolados)
     # v3.3: queda velha ou nova. Sem os arquivos do laboratório, a tabela segue sem o formato.
     arq_med, arq_desl = raiz / ARQUIVO_FORMATO_MEDIANAS, raiz / ARQUIVO_FORMATO_DESLOC
-    formatos, desl_formato = {}, {}
+    formatos, desl_formato, detalhes = {}, {}, {}
     if arq_med.exists() and arq_desl.exists():
         med = pd.read_csv(arq_med)
         desl_formato = le_deslocamentos_formato(pd.read_csv(arq_desl))
         mediana = {(t, round(float(q), 4)): m for t, q, m in zip(med["ticker"], med["percentil"], med["mediana_formato"])}
         for _, r in tabela.iterrows() if len(tabela) else []:
-            formatos[r["ticker"]] = formato_do_dia(escores_do_dia[r["ticker"]],
-                                                   mediana.get((r["ticker"], round(float(r["faixa"]), 4)), np.nan))
+            det = formato_detalhe(escores_do_dia[r["ticker"]], mediana.get((r["ticker"], round(float(r["faixa"]), 4)), np.nan))
+            detalhes[r["ticker"]] = det
+            formatos[r["ticker"]] = det["formato"] if det else None
     else:
         print(f"  AVISO: {arq_med.name} ou {arq_desl.name} não existe; o formato da queda (v3.3) fica desligado")
-    tabela = acrescenta_formato(tabela, formatos, desl_formato)
+    tabela = acrescenta_formato(tabela, formatos, desl_formato, detalhes)
     visiveis = _visivel(tabela)
     # Quem caiu sozinho aparece com o selo, mas não conta como destaque (nem no contador da aba).
     sozinhos = tabela["descolado"].astype(bool) if len(tabela) else pd.Series([], dtype=bool)

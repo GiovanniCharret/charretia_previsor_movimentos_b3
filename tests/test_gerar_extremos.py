@@ -473,3 +473,36 @@ class TestFormatoDaQueda:
         d = le_deslocamentos_formato(pd.DataFrame([
             {"percentil": 0.05, "horizonte": 45, "excesso_faixa": 0.065, "excesso_nova": 0.02, "excesso_velha": 0.101}]))
         assert d[(0.05, 45)]["nova"] == pytest.approx(-0.045) and d[(0.05, 45)]["velha"] == pytest.approx(0.036)
+
+
+class TestFormatoExplicado:
+    """A explicação do formato (15/12/2026): os números de hoje de cada destaque, para o leitor conferir o selo."""
+
+    ESC = {5: -2.81, 10: -3.54, 20: -3.58, 30: -3.43, 90: -2.75, 130: -2.71, 200: -2.88}
+
+    def test_o_detalhe_traz_curtas_longas_hoje_e_a_mediana(self):
+        from gerar_extremos import formato_detalhe
+        d = formato_detalhe(self.ESC, -0.18)
+        assert d["curtas"] == pytest.approx(-3.34, abs=0.01) and d["longas"] == pytest.approx(-2.78, abs=0.01)
+        assert d["hoje"] == pytest.approx(-0.56, abs=0.01) and d["mediana"] == -0.18 and d["formato"] == "nova"
+
+    def _tabela(self):
+        from gerar_extremos import acrescenta_formato, formato_detalhe
+        t = TestPagina()._tabela()
+        desl = {(0.025, 45): {"nova": -0.036, "velha": 0.041}, (0.05, 45): {"nova": -0.045, "velha": 0.036}}
+        det = {"FUNDO3": formato_detalhe(self.ESC, -0.18)}
+        return acrescenta_formato(t, {"FUNDO3": "nova"}, desl, det)
+
+    def test_a_pagina_mostra_o_formato_de_hoje_de_cada_destaque(self):
+        html = _pagina(self._tabela(), "2026-12-14", 129)
+        parte = html.split('id="formato-hoje"')[1]
+        assert "FUNDO3" in parte and "−3,34" in parte and "−2,78" in parte and "−0,56" in parte and "−0,18" in parte
+
+    def test_sem_formato_o_quadro_diz_que_nao_ha(self):
+        html = _pagina(TestPagina()._tabela(), "2026-12-14", 129)
+        assert "nenhum destaque com formato medido hoje" in html.split('id="formato-hoje"')[1]
+
+    def test_o_verbete_da_queda_nova_nao_diz_que_as_longas_estao_fora_do_fundo(self):
+        html = _pagina(self._tabela(), "2026-12-14", 129)
+        nova = html.split('id="queda-nova"')[1].split("</div>")[0]
+        assert "as longas ainda não" not in nova and "podem estar no fundo também" in nova
