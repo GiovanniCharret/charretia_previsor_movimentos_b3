@@ -176,3 +176,8 @@ tr.descolado .papel, tr.descolado .destaque { color:var(--alerta); }
                --moderada:var(--alerta); --moderada-fundo:var(--alerta-fundo); }
 .tela-alerta .tese { border-color:color-mix(in srgb, var(--alerta) 35%, transparent); }
 a.chip { text-decoration:none; }
+/* v3.3 (14/12/2026): a faixa extrema tem duas colunas ajustadas e o ranking; a página fica mais larga para a
+   tabela caber sem rolagem lateral. O ranking é número de ordem, centralizado. */
+.env.larga { max-width:1280px; }
+td.ranking, th.ranking { text-align:center; width:56px; }
+td.ranking { font-family:var(--mono); font-weight:700; color:var(--ink-2); }

@@ -223,6 +223,14 @@ VERSOES = [
                            "do usuário, por negócio, e a tirar a controladora do índice (a GOAU4 do da GGBR4). "
                            "Medida de novo com esses grupos, a regra deu 68% de queda em 45 pregões, contra 49% "
                            "num dia qualquer, com 19 episódios (valor-p 0,005)."),
+            ("14/12/2026", "<b>v3.3: queda velha ou queda nova.</b> No laboratório, dentro da faixa extrema, "
+                           "a queda velha (as médias de 90, 130 e 200 tão fundas quanto as de 5 a 30) teve "
+                           "cerca de 10 pontos acima da taxa-base em 45 pregões, e a nova cerca de 2 (valor-p "
+                           "com desconto 0,030 no corte de 5%; no de 2,5%, mesma direção, sem passar); esperar "
+                           "o papel sair da faixa leu pior (desconto 0,035). Cada linha ganhou a marca "
+                           "<b>queda velha</b> ou <b>queda nova</b>, a coluna <b>ajustada (muito tempo na "
+                           "faixa)</b> e o <b>ranking</b>: queda velha antes da nova, depois mais médias no "
+                           "extremo. A regra da v3 não mudou."),
         ],
         "receita": None,
     },

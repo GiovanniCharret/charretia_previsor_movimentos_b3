@@ -112,6 +112,35 @@ indício medido **por dia** nos percentis de 2,5% e 5%. Regras que não devem se
   arquivos da amplitude). A tela não recalcula
   corte nem frequência, e **falha de propósito** se um dos três faltar.
 
+### A v3.2 e a tela da v6 — "caiu sozinho, longe do setor" (13/12/2026)
+
+O papel do terço mais colado ao próprio grupo que está no corte de 2,5% com o índice do grupo acima do
+corte de 30% ganha, na linha da v3, a marca **"caiu sozinho"** (cor de alerta) e sai da contagem de
+destaques, dos cartões e do contador da aba. A marca é um link para **`colados.html`**, a tela da v6,
+gravada todo dia por `gerar_extremos.py` (função `grava_tela_v6`, renderização em `gerar_colados.py`,
+`template_colados.html`, paleta `tela-alerta`): o que a marca quer dizer, desde quando o papel cai
+sozinho e quem é acompanhado. Regras:
+
+- **A tela não recalcula correlação nem corte.** `estudo/colados_v32.csv` (papéis acompanhados, pares,
+  corte de 30% por média) e `estudo/colados_correlacoes.csv` (todos os papéis) vêm de
+  `estudos/colados/exporta_v32.py` do laboratório. O índice das pares de hoje é refeito com os preços
+  que a v3 já baixou (`indice_dos_pares`); o escore é uma razão, e bate com o do laboratório.
+- **Sem histórico por papel e sem regra de duração.** A duração ("caindo sozinho desde") é informação.
+- O fluxo exige `colados.html` na pasta publicada.
+- Desde 13/12/2026 a lista da v3 é a lista pro do laboratório (`LAB_COMMIT` `f995c5d`), e
+  `lista_tickers_liquidos.xlsx` é cópia dela.
+
+### A v3.3 — queda velha ou nova, e o ranking (14/12/2026)
+
+Cada linha da v3 ganha a marca **queda velha** ou **queda nova** (`formato_do_dia`: média dos escores
+de hoje nas janelas 5 a 30 menos a média nas 90 a 200, contra a mediana desse formato nos dias de
+faixa do papel, lida de `estudo/formato_medianas.csv`), a coluna **ajustada (muito tempo na faixa)**
+(`acrescenta_formato`, deslocamentos de `estudo/formato_deslocamentos.csv`) e o **ranking**
+(`_ordena_ranking`: velha antes da nova, mais médias no extremo, código; "caiu sozinho" no fim). **Não
+ordenar pela frequência**: ela vem de poucos episódios. As duas ajustadas não se somam. Sem os
+arquivos, a v3 sai sem o formato. A página usa `.env.larga` (1.280 pixels). Os dois arquivos vêm de
+`estudos/formato/exporta_v33.py` do laboratório.
+
 ### A página de painel de cada destaque (30/11/2026)
 
 A coluna "painel" da v3 abre `painel_{TICKER}.html`, gravada por `gerar_extremos.py` com `painel.py` e

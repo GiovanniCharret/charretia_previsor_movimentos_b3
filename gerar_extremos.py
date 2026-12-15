@@ -73,6 +73,10 @@ ARQUIVO_LIMIARES = "estudo/amplitude_limiares.csv"
 ARQUIVO_EXCESSOS = "estudo/amplitude_excessos.csv"
 # v3.2: os papéis colados ao setor, as empresas pares de cada um e o corte de 30% do índice delas.
 ARQUIVO_COLADOS = "estudo/colados_v32.csv"
+# v3.3: o formato da queda — a mediana dele nos dias de faixa de cada papel e o deslocamento de cada lado.
+ARQUIVO_FORMATO_MEDIANAS = "estudo/formato_medianas.csv"
+ARQUIVO_FORMATO_DESLOC = "estudo/formato_deslocamentos.csv"
+CURTAS, LONGAS = (5, 10, 20, 30), (90, 130, 200)   # os blocos do formato, fixados pela lógica no laboratório
 
 
 def pregoes_necessarios(janela_maxima, vol_lag, folga):
@@ -525,6 +529,73 @@ def _descolado(r):
     return bool(r.get("descolado", False))
 
 
+def formato_do_dia(escores, mediana):
+    """
+    Queda velha ou nova: o formato de hoje (médias curtas menos longas) contra a mediana dos dias de faixa.
+
+    Por que existe: é a regra da v3.3. No laboratório (14/12/2026, "o formato da queda"), dentro da
+    faixa extrema, a queda velha (as médias longas tão fundas quanto as curtas) teve cerca de 10 pontos
+    acima da taxa-base em 45 pregões, e a nova cerca de 2 (valor-p com desconto 0,030 no corte de 5%).
+
+    Entrada: escores ({janela: escore de hoje}), mediana (do formato nos dias de faixa da história do
+    papel, medida no laboratório).
+    Saída: "velha", "nova", ou None quando falta escore num dos blocos ou a mediana.
+    """
+    curtas = [escores.get(w, np.nan) for w in CURTAS]
+    longas = [escores.get(w, np.nan) for w in LONGAS]
+    # Sem as sete médias ou sem mediana, o formato não é lido: nada de chute.
+    if pd.isna(mediana) or any(pd.isna(x) for x in curtas + longas):
+        return None
+    d = float(np.mean(curtas) - np.mean(longas))
+    return "velha" if d >= mediana else "nova"
+
+
+def le_deslocamentos_formato(desl):
+    """
+    Quanto cada lado do formato desloca a frequência: o excesso do lado menos o de todos os dias da faixa.
+
+    Entrada: desl (DataFrame com percentil, horizonte, excesso_faixa, excesso_nova e excesso_velha).
+    Saída: {(percentil, horizonte): {"nova": deslocamento, "velha": deslocamento}}.
+    """
+    return {(round(float(r.percentil), 4), int(r.horizonte)): {"nova": float(r.excesso_nova - r.excesso_faixa),
+                                                               "velha": float(r.excesso_velha - r.excesso_faixa)}
+            for r in desl.itertuples()}
+
+
+def acrescenta_formato(tabela, formatos, deslocamentos):
+    """
+    Acrescenta à tabela do dia o formato de cada papel e a frequência ajustada pelo tempo na faixa.
+
+    Entrada: tabela (a do dia), formatos ({papel: "velha" ou "nova"}), deslocamentos (saída de
+    `le_deslocamentos_formato`).
+    Saída: a tabela com `formato` ("velha", "nova" ou vazio) e `freq_formato` (presa entre 0 e 100%;
+    ausente sem formato, sem frequência ou sem deslocamento medido para o corte e o horizonte).
+    """
+    t = tabela.copy()
+    t["formato"] = [formatos.get(x) or "" for x in t["ticker"]]
+    ajustes = []
+    for _, r in t.iterrows():
+        dd = deslocamentos.get((round(float(r["faixa"]), 4), int(r["horizonte"]))) if pd.notna(r["horizonte"]) else None
+        ok = r["formato"] in ("velha", "nova") and dd is not None and pd.notna(r["freq"])
+        ajustes.append(min(1.0, max(0.0, r["freq"] + dd[r["formato"]])) if ok else np.nan)
+    t["freq_formato"] = ajustes
+    return t
+
+
+def _ordena_ranking(d):
+    """
+    A ordem da tabela da v3 (helper): queda velha antes da nova, mais médias no extremo primeiro, empate
+    pelo código; "caiu sozinho" no fim. Não ordena por frequência: ela vem de poucos episódios, e
+    ordenar por um número ruidoso põe no topo quem teve mais sorte na amostra.
+    """
+    ordem = {"velha": 0, "nova": 1}
+    chave = d.apply(lambda r: (bool(r.get("descolado", False)),
+                               ordem.get(r.get("formato", ""), 2),
+                               -int(r["janelas_2_5"] if np.isclose(float(r["faixa"]), 0.025) else r["janelas_5"]),
+                               r["ticker"]), axis=1)
+    return d.loc[sorted(d.index, key=lambda i: chave[i])]
+
+
 def _visivel(tabela):
     """
     Quais linhas viram destaque na página (helper).
@@ -548,7 +619,7 @@ def _pontos(x):
     return f"{100 * x:+.1f}".replace(".", ",").replace("-", "−")
 
 
-def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False, paineis=None):
+def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False, paineis=None, ranking=None):
     """Uma linha da tabela; `prefixo` é o da planilha e `paineis` ausente é a v4, sem a coluna (helper)."""
     # O link da planilha de estudo só aparece quando o arquivo foi de fato gravado.
     dados = (link_planilha(f"{prefixo}_{r['ticker']}.xlsx", r["ticker"])
@@ -567,13 +638,21 @@ def _linha_html(r, planilhas=(), prefixo="extremos", ajustada=False, paineis=Non
     # A frequência ajustada da v3.1 vem logo depois da frequência; a v4 não a tem.
     # O negrito fica no número que o usuário lê: o ajustado, quando existe.
     ajuste = f"<td class='destaque'>{_pct(r['freq_ajustada'])}</td>" if ajustada else ""
+    # v3.3: a vizinha, ajustada pelo tempo na faixa (o formato da queda); só na v3.
+    if ajustada:
+        ajuste += f"<td class='destaque'>{_pct(r.get('freq_formato', np.nan))}</td>"
+    # v3.3: o selo do formato, que abre o verbete dele no "Como ler".
+    fmt = r.get("formato", "")
+    selo_formato = (f" <a class='chip {'c-forte' if fmt == 'velha' else 'c-fraca'}' href='#queda-{fmt}' "
+                    f"title='o que quer dizer'>queda {fmt}</a>" if fmt in ("velha", "nova") else "")
+    numero = f"<td class='ranking'>{ranking}</td>" if ranking is not None else ""
     classe_freq = "" if ajustada else " class='destaque'"
     # v3.2: o papel colado que caiu sozinho leva o selo de alerta e a linha pintada.
     # A marca é um link: abre a tela da v6 (gerar_colados.py) na linha do papel.
     selo = (f" <a class='chip c-alerta' href='colados.html#{r['ticker']}' "
             f"title='o que quer dizer: abre a tela da v6'>caiu sozinho</a>" if _descolado(r) else "")
     return (f"<tr class='descolado'>" if selo else "<tr>") + (
-            f"<td class='esq papel'>{r['ticker']}{selo}</td>"
+            f"{numero}<td class='esq papel'>{r['ticker']}{selo_formato}{selo}</td>"
             f"<td class='esq'>{janelas}</td>"
             f"<td class='esq'>{horizonte}</td>"
             f"<td{classe_freq}>{_pct(r['freq'])}</td>"
@@ -600,13 +679,19 @@ def _secao_html(titulo, nota, d, planilhas=(), prefixo="extremos", ajustada=Fals
     if d.empty:
         return cabeca + (moldura + "<table><tbody><tr><td class='esq'>"
                          "<span class='posicao'>nenhum destaque hoje</span></td></tr></tbody></table></div>")
-    linhas = "".join(_linha_html(r, planilhas, prefixo, ajustada, paineis) for _, r in d.iterrows())
+    # v3.3: na v3, a ordem do ranking e o número dela; a v4 segue como estava.
+    if ajustada:
+        d = _ordena_ranking(d)
+    linhas = "".join(_linha_html(r, planilhas, prefixo, ajustada, paineis, i if ajustada else None)
+                     for i, (_, r) in enumerate(d.iterrows(), 1))
     return (cabeca + moldura + "<table><thead><tr>"
+            + ("<th class='ranking'>ranking</th>" if ajustada else "") +
             "<th class='esq'>papel</th>"
             "<th class='esq'>janela <span class='sub2'>(faixa de janelas)</span></th>"
             "<th class='esq'>horizonte <span class='sub2'>(pregões)</span></th>"
             "<th>frequência</th>"
-            + ("<th>frequência ajustada*</th>" if ajustada else "") +
+            + ("<th>ajustada <span class='sub2'>(amplitude)</span>*</th>"
+               "<th>ajustada <span class='sub2'>(muito tempo na faixa)</span></th>" if ajustada else "") +
             "<th>taxa-base</th>"
             "<th class='esq'>período medido <span class='sub2'>(épocas)</span></th>"
             + ("<th class='esq'>painel</th>" if paineis is not None else "") +
@@ -888,6 +973,19 @@ def main() -> None:
         if descolados[t]:
             print(f"  CAIU SOZINHO {t:<8} médias {descolados[t]}")
     tabela = acrescenta_descolamento(tabela, descolados)
+    # v3.3: queda velha ou nova. Sem os arquivos do laboratório, a tabela segue sem o formato.
+    arq_med, arq_desl = raiz / ARQUIVO_FORMATO_MEDIANAS, raiz / ARQUIVO_FORMATO_DESLOC
+    formatos, desl_formato = {}, {}
+    if arq_med.exists() and arq_desl.exists():
+        med = pd.read_csv(arq_med)
+        desl_formato = le_deslocamentos_formato(pd.read_csv(arq_desl))
+        mediana = {(t, round(float(q), 4)): m for t, q, m in zip(med["ticker"], med["percentil"], med["mediana_formato"])}
+        for _, r in tabela.iterrows() if len(tabela) else []:
+            formatos[r["ticker"]] = formato_do_dia(escores_do_dia[r["ticker"]],
+                                                   mediana.get((r["ticker"], round(float(r["faixa"]), 4)), np.nan))
+    else:
+        print(f"  AVISO: {arq_med.name} ou {arq_desl.name} não existe; o formato da queda (v3.3) fica desligado")
+    tabela = acrescenta_formato(tabela, formatos, desl_formato)
     visiveis = _visivel(tabela)
     # Quem caiu sozinho aparece com o selo, mas não conta como destaque (nem no contador da aba).
     sozinhos = tabela["descolado"].astype(bool) if len(tabela) else pd.Series([], dtype=bool)

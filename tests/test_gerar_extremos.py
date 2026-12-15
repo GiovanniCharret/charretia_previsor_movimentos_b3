@@ -325,7 +325,9 @@ class TestAmplitude:
 
     def test_a_tabela_tem_a_frequencia_ajustada_depois_da_frequencia(self):
         html = _pagina(TestPagina()._tabela(), "2026-11-26", 98)
-        assert "<th>frequência</th><th>frequência ajustada*</th><th>taxa-base</th>" in html
+        # v3.3: a ajustada da v3.1 passou a dizer o que ajusta, e ganhou a vizinha do formato da queda.
+        assert ("<th>frequência</th><th>ajustada <span class='sub2'>(amplitude)</span>*</th>"
+                "<th>ajustada <span class='sub2'>(muito tempo na faixa)</span></th><th>taxa-base</th>") in html
         assert "* <b>Frequência ajustada</b>" in html
 
 
@@ -419,3 +421,55 @@ class TestCaiuSozinho:
         from gerar_extremos import acrescenta_descolamento
         t = acrescenta_descolamento(_com_queda(pd.DataFrame(columns=COLUNAS)), {"X": [5]})
         assert "descolado" in t.columns and t.empty
+
+
+class TestFormatoDaQueda:
+    """A v3.3 (14/12/2026): queda nova ou velha, a frequência ajustada pelo tempo na faixa e o ranking."""
+
+    def test_classifica_pela_mediana_do_formato(self):
+        from gerar_extremos import formato_do_dia
+        nova = {5: -3, 10: -3, 20: -3, 30: -3, 90: -1, 130: -1, 200: -1}
+        velha = {5: -3, 10: -3, 20: -3, 30: -3, 90: -3, 130: -3, 200: -3}
+        assert formato_do_dia(nova, -1.0) == "nova"      # curtas − longas = −2, abaixo da mediana
+        assert formato_do_dia(velha, -1.0) == "velha"    # curtas − longas = 0, acima dela
+
+    def test_sem_escore_numa_media_dos_blocos_ou_sem_mediana_nao_classifica(self):
+        from gerar_extremos import formato_do_dia
+        falta = {5: -3, 10: -3, 20: -3, 30: -3, 90: -1, 130: -1, 200: np.nan}
+        assert formato_do_dia(falta, -1.0) is None
+        assert formato_do_dia({w: -1 for w in (5, 10, 20, 30, 90, 130, 200)}, np.nan) is None
+
+    def test_a_ajustada_soma_o_deslocamento_do_formato(self):
+        from gerar_extremos import acrescenta_formato
+        t = TestPagina()._tabela()
+        desl = {(0.025, 45): {"nova": -0.036, "velha": 0.041}, (0.05, 45): {"nova": -0.045, "velha": 0.036}}
+        t = acrescenta_formato(t, {"FUNDO3": "velha"}, desl).set_index("ticker")
+        assert t.loc["FUNDO3", "formato"] == "velha"
+        assert t.loc["FUNDO3", "freq_formato"] == pytest.approx(t.loc["FUNDO3", "freq"] + 0.041)
+        assert pd.isna(t.loc["RASO3", "freq_formato"]) and t.loc["RASO3", "formato"] == ""
+
+    def _dupla(self):
+        # Dois papéis na mesma seção (2,5%, queda larga): a velha em 1 média, a nova em 3.
+        sit = {"VELHA3": _sit(1, 1), "NOVAA3": _sit(3, 3)}
+        med = pd.DataFrame(_medidas("VELHA3", 0.025) + _medidas("NOVAA3", 0.025))
+        from gerar_extremos import acrescenta_formato
+        desl = {(0.025, 45): {"nova": -0.036, "velha": 0.041}}
+        return acrescenta_formato(_com_queda(monta_tabela(sit, med)), {"VELHA3": "velha", "NOVAA3": "nova"}, desl)
+
+    def test_a_queda_velha_vem_antes_e_o_ranking_numera(self):
+        html = _pagina(self._dupla(), "2026-12-11", 129)
+        assert "<th class='ranking'>ranking</th>" in html
+        assert html.index("VELHA3") < html.index("NOVAA3")
+        assert "<td class='ranking'>1</td><td class='esq papel'>VELHA3" in html
+        assert "<td class='ranking'>2</td><td class='esq papel'>NOVAA3" in html
+
+    def test_o_selo_abre_o_verbete_do_como_ler(self):
+        html = _pagina(self._dupla(), "2026-12-11", 129)
+        assert "href='#queda-velha'" in html and "href='#queda-nova'" in html
+        assert 'id="queda-velha"' in html and 'id="queda-nova"' in html
+
+    def test_le_os_deslocamentos_do_laboratorio(self):
+        from gerar_extremos import le_deslocamentos_formato
+        d = le_deslocamentos_formato(pd.DataFrame([
+            {"percentil": 0.05, "horizonte": 45, "excesso_faixa": 0.065, "excesso_nova": 0.02, "excesso_velha": 0.101}]))
+        assert d[(0.05, 45)]["nova"] == pytest.approx(-0.045) and d[(0.05, 45)]["velha"] == pytest.approx(0.036)
